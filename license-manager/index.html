@@ -343,11 +343,11 @@ $('btnApkSign').onclick = async () => {
 // ---------- 5b. Google Play upload key + bundle (.aab) signing
 const UPKEY_SLOT = 'smi_uploadkey_v1';
 let aabPicked = null;
-function upKeyStatus() {
+async function upKeyStatus() {
   const k = localStorage.getItem(UPKEY_SLOT);
   let t = 'No upload key in this browser yet. Press "Create my upload key".';
-  if (k) { try { t = 'Upload key present. Certificate fingerprint: ' + JSON.parse(k).fp.slice(0, 16).toUpperCase() + '...'; } catch (e) { t = 'Stored upload key is damaged - restore it from your backup.'; } }
-  $('upKeyStatus').textContent = t;
+  if (k) { try { const f = await SMIAPK.certFingerprints(Uint8Array.from(atob(JSON.parse(k).cert), (c) => c.charCodeAt(0))); t = 'Upload key present.\nSHA-1 (compare with Google Play Console): ' + f.sha1 + '\nSHA-256: ' + f.sha256; } catch (e) { t = 'Stored upload key is damaged - restore it from your backup.'; } }
+  $('upKeyStatus').style.whiteSpace = 'pre-wrap'; $('upKeyStatus').style.wordBreak = 'break-all'; $('upKeyStatus').textContent = t;
 }
 const pemOf = (der) => '-----BEGIN CERTIFICATE-----\n' + btoa(String.fromCharCode(...der)).replace(/(.{64})/g, '$1\n') + '\n-----END CERTIFICATE-----\n';
 $('btnUpCreate').onclick = async () => {
@@ -383,7 +383,7 @@ $('btnAabSign').onclick = async () => {
     const sha = SMIAPK.hex(await SMIAPK.sha256(signed));
     const out = aabPicked.name.replace(/-?unsigned/i, '').replace(/\.aab$/i, '') + '-signed.aab';
     download(out, signed, 'application/octet-stream');
-    show(`Signed bundle downloaded: ${out}\n\nSHA-256: ${sha}\nUpload certificate fingerprint: ${key.fingerprint.slice(0, 16).toUpperCase()}...\n\nUpload THIS file in Google Play Console (Release > Production > Create new release).`, 'ok');
+    show(`Signed bundle downloaded: ${out}\n\nSHA-256: ${sha}\nUpload certificate SHA-1: ${(await SMIAPK.certFingerprints(key.certDer)).sha1}\n(Google Play must expect exactly this SHA-1 - if it shows a different one, the bundle will be rejected as signed with the wrong key.)\n\nUpload THIS file in Google Play Console (Release > Production > Create new release).`, 'ok');
   } catch (e) { fail(e); }
 };
 

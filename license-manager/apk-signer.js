@@ -89,6 +89,12 @@
   const FMT = 'SMI-APPKEY-1', ITER = 600000;
   const certFingerprint = async (certDer) => hex(await sha256(certDer));
 
+  const colon = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0').toUpperCase()).join(':');
+  /** SHA-1 and SHA-256 of the certificate in the colon form Google Play Console shows (e.g. 02:F3:6E:...). */
+  async function certFingerprints(certDer) {
+    return { sha1: colon(new Uint8Array(await subtle.digest('SHA-1', certDer))), sha256: colon(await sha256(certDer)) };
+  }
+
   async function createAppKey({ commonName = 'SmartManager Installments', organization = 'SmartManager', country = 'TN', years = 30 } = {}) {
     const pair = await subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: Uint8Array.of(1, 0, 1), hash: 'SHA-256' }, true, ['sign', 'verify']);
     const spki = new Uint8Array(await subtle.exportKey('spki', pair.publicKey));
@@ -311,5 +317,5 @@
     return concat(newLocals, zip.subarray(0, cdOffset), newCentral, oldCd, newEocd);
   }
 
-  return { ApkError, createAppKey, protectAppKey, unlockAppKey, signApk, verifyApk, signAab, certFingerprint, sha256, hex };
+  return { ApkError, createAppKey, protectAppKey, unlockAppKey, signApk, verifyApk, signAab, certFingerprint, certFingerprints, sha256, hex };
 });
