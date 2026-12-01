@@ -151,6 +151,8 @@
       <button class="btn" id="btnUpRestore">Restore upload key from backup...</button>
       <button class="btn" id="btnUpCert">Download certificate (.pem) for Play Console</button></div>
     <label>D. Unsigned bundle</label><div><div class="row"><button class="btn" id="btnAabPick">Choose .aab file...</button><span id="aabName" class="hint">none chosen</span></div></div>
+    <label>Sign with</label><div><select id="aabKeySel"><option value="up">Upload key (step C) - normal case</option><option value="app">App key (step A) - only if Google Play Console expects the app key's SHA-1</option></select>
+      <div class="hint">Google Play Console shows the SHA-1 it expects when a bundle is rejected. Use the key whose SHA-1 matches it.</div></div>
     <label></label><div><button class="btn primary big" id="btnAabSign">Sign the bundle</button></div>
   </div>
   <input type="file" id="fileAab" accept=".aab" hidden><input type="file" id="fileUp" accept=".smiupl,.json" hidden>
@@ -300,11 +302,11 @@ $('btnVerify').onclick = async () => {
 // ---------- 5. customer app (APK signing)
 const APPKEY_SLOT = 'smi_appkey_v1';
 let apkPicked = null;
-function appKeyStatus() {
+async function appKeyStatus() {
   const k = localStorage.getItem(APPKEY_SLOT);
   let t = 'No app key in this browser yet. Press "Create my app key".';
-  if (k) { try { t = 'App key present. Publisher fingerprint: ' + JSON.parse(k).fp.slice(0, 16).toUpperCase() + '... (must stay the same for every release).'; } catch (e) { t = 'Stored app key is damaged - restore it from your backup.'; } }
-  $('appKeyStatus').textContent = t;
+  if (k) { try { const f = await SMIAPK.certFingerprints(Uint8Array.from(atob(JSON.parse(k).cert), (c) => c.charCodeAt(0))); t = 'App key present (must stay the same for every release).\nSHA-1: ' + f.sha1 + '\nSHA-256: ' + f.sha256; } catch (e) { t = 'Stored app key is damaged - restore it from your backup.'; } }
+  $('appKeyStatus').style.whiteSpace = 'pre-wrap'; $('appKeyStatus').style.wordBreak = 'break-all'; $('appKeyStatus').textContent = t;
 }
 function readBinary(input) { return new Promise((res) => { input.onchange = () => { const f = input.files[0]; input.value = ''; if (!f) return res(null); const r = new FileReader(); r.onload = () => res({ name: f.name, bytes: new Uint8Array(r.result) }); r.readAsArrayBuffer(f); }; input.click(); }); }
 $('btnAppCreate').onclick = async () => {
@@ -374,16 +376,17 @@ $('btnUpCert').onclick = () => {
 $('btnAabPick').onclick = async () => { const f = await readBinary($('fileAab')); if (f) { aabPicked = f; $('aabName').textContent = `${f.name} (${(f.bytes.length / 1048576).toFixed(1)} MB)`; } };
 $('btnAabSign').onclick = async () => {
   try {
-    const k = localStorage.getItem(UPKEY_SLOT);
-    if (!k) throw new SMI.IssueError('Create your upload key first (step C).');
+    const useApp = $('aabKeySel').value === 'app';
+    const k = localStorage.getItem(useApp ? APPKEY_SLOT : UPKEY_SLOT);
+    if (!k) throw new SMI.IssueError(useApp ? 'Create your app key first (step A).' : 'Create your upload key first (step C).');
     if (!aabPicked) throw new SMI.IssueError('Choose the unsigned .aab first (step D).');
     show('Signing (large bundles take a few seconds)...');
-    const key = await SMIAPK.unlockAppKey(k, $('upPass').value);
+    const key = await SMIAPK.unlockAppKey(k, useApp ? $('appPass').value : $('upPass').value);
     const signed = await SMIAPK.signAab(aabPicked.bytes, key);
     const sha = SMIAPK.hex(await SMIAPK.sha256(signed));
     const out = aabPicked.name.replace(/-?unsigned/i, '').replace(/\.aab$/i, '') + '-signed.aab';
     download(out, signed, 'application/octet-stream');
-    show(`Signed bundle downloaded: ${out}\n\nSHA-256: ${sha}\nUpload certificate SHA-1: ${(await SMIAPK.certFingerprints(key.certDer)).sha1}\n(Google Play must expect exactly this SHA-1 - if it shows a different one, the bundle will be rejected as signed with the wrong key.)\n\nUpload THIS file in Google Play Console (Release > Production > Create new release).`, 'ok');
+    show(`Signed bundle downloaded: ${out}\n\nSHA-256: ${sha}\nSigned with the ${useApp ? 'APP key' : 'UPLOAD key'}. Certificate SHA-1: ${(await SMIAPK.certFingerprints(key.certDer)).sha1}\n(Google Play must expect exactly this SHA-1 - if it shows a different one, the bundle will be rejected as signed with the wrong key.)\n\nUpload THIS file in Google Play Console (Release > Production > Create new release).`, 'ok');
   } catch (e) { fail(e); }
 };
 
