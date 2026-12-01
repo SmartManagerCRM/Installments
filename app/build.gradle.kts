@@ -8,27 +8,34 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// Optional release signing: create keystore.properties (git-ignored) with storeFile, storePassword, keyAlias, keyPassword.
+// Optional release signing (the Google Play UPLOAD key). Never committed. Two ways to provide it:
+//  1) keystore.properties in the repo root (git-ignored): storeFile, storePassword, keyAlias, keyPassword
+//  2) environment variables SMI_STORE_FILE, SMI_STORE_PASSWORD, SMI_KEY_ALIAS, SMI_KEY_PASSWORD (for a build machine / CI secret store)
+// With neither, release builds are produced UNSIGNED (sign them afterwards, see docs/GOOGLE_PLAY_RELEASE.md).
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
+fun signingValue(prop: String, env: String): String? = keystoreProps.getProperty(prop) ?: System.getenv(env)
 
 android {
     namespace = "com.smartmanager.installments"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.smartmanager.installments"
         minSdk = 26
-        targetSdk = 34
-        // Monotonic: CI run number (so each CI build is a valid update), local builds fall back to 100.
-        versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
+        targetSdk = 36 // Google Play: new apps and updates must target Android 16 (API 36) from 31 Aug 2026
+        // versionCode must increase with every upload to Google Play. Override with -PversionCode=N or VERSION_CODE=N;
+        // otherwise it is 100 + the CI run number (monotonic), or 100 for local builds.
+        versionCode = (findProperty("versionCode") as String? ?: System.getenv("VERSION_CODE"))?.toIntOrNull()
+            ?: (100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0))
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Only Arabic, French and English resources are shipped (smaller APK, no stray translations from libraries).
-        resourceConfigurations += listOf("ar", "fr", "en")
     }
+
+    // Only Arabic, French and English resources are shipped (smaller APK, no stray translations from libraries).
+    androidResources { localeFilters += listOf("ar", "fr", "en") }
 
     signingConfigs {
         // Debug builds are always signed with the SAME committed (public, debug-only) key, so every CI/debug APK can be installed
@@ -39,12 +46,13 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        if (keystoreProps.containsKey("storeFile")) {
+        val releaseStore = signingValue("storeFile", "SMI_STORE_FILE")
+        if (releaseStore != null) {
             create("release") {
-                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                storeFile = rootProject.file(releaseStore)
+                storePassword = signingValue("storePassword", "SMI_STORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "SMI_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "SMI_KEY_PASSWORD")
             }
         }
     }
@@ -63,7 +71,15 @@ android {
             buildConfigField("boolean", "ALLOW_TEST_LICENSE_KEY", "false")
             buildConfigField("boolean", "DEMO_DATA_ENABLED", "false")
             signingConfig = signingConfigs.findByName("release")
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" } // native symbols for Play Console crash reports (tiny: only AndroidX libraries ship .so files)
         }
+    }
+
+    // Android App Bundle (.aab) for Google Play: ./gradlew :app:bundleRelease
+    bundle {
+        // The app has its own in-app language switcher (Arabic / French / English), so every language must always be installed:
+        // with language splits Play would strip the languages that are not the phone's system language.
+        language { enableSplit = false }
     }
 
     buildFeatures {

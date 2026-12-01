@@ -79,8 +79,9 @@ jobs:
         run: |
           KEY=app/src/main/res/raw/license_public_key.pem
           if grep -q PLACEHOLDER "$KEY"; then echo "Production license key not added yet - customer build skipped."; exit 0; fi
-          ./gradlew :app:assembleRelease --stacktrace
+          ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
           mkdir -p customer && cp app/build/outputs/apk/release/*.apk customer/SmartManagerInstallments-customer-UNSIGNED.apk
+          cp app/build/outputs/bundle/release/app-release.aab customer/SmartManagerInstallments-release-UNSIGNED.aab
           echo "built customer build with key $(sha256sum $KEY | cut -c1-16)"
       - name: Publish build outputs to the ci-artifacts branch
         if: github.event_name == 'push'
@@ -89,7 +90,7 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk /tmp/out/SmartManagerInstallments-debug.apk
           cp -r app/build/screenshots/. /tmp/out/screenshots/ 2>/dev/null || true
           cp app/build/APK_CHECK.txt /tmp/out/APK_CHECK.txt 2>/dev/null || true
-          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk /tmp/out/ 2>/dev/null || true
+          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk customer/SmartManagerInstallments-release-UNSIGNED.aab /tmp/out/ 2>/dev/null || true
           cp -r app/schemas/. /tmp/out/schemas/ 2>/dev/null || true
           python3 - <<'PY' > /tmp/out/TEST_SUMMARY.txt
           import glob, re
@@ -112,7 +113,7 @@ jobs:
           export SMI_LICGEN_PASSPHRASE=ci-throwaway-passphrase-not-a-secret
           (cd license-generator && python -m smilicgen --home "$RUNNER_TEMP/ci-gen" init-keys \
              && python -m smilicgen --home "$RUNNER_TEMP/ci-gen" export-public --out ../app/src/main/res/raw/license_public_key.pem)
-          ./gradlew :app:assembleRelease --stacktrace
+          ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           echo "== permissions =="; "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" || true
           if "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" | grep -q INTERNET; then echo "INTERNET permission found!"; exit 1; fi
@@ -125,6 +126,20 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --verbose --print-certs release-signed-test.apk
           "$BT/aapt2" dump badging release-signed-test.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-debuggable)" || true
+      - name: Sign the release smoke bundle (.aab) with the License Manager signer; verify with jarsigner and bundletool
+        run: |
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          node license-manager/tools/sign-apk.js --in "$AAB" --out release-signed-test.aab --throwaway
+          jarsigner -verify -strict release-signed-test.aab | tee jar.txt; grep -q "jar verified" jar.txt
+          curl -fsSL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar bundletool.jar validate --bundle=release-signed-test.aab
+          java -jar bundletool.jar dump manifest --bundle=release-signed-test.aab | grep -E "package=|versionCode|versionName|targetSdkVersion|minSdkVersion|debuggable|uses-permission" || true
+          unzip -l release-signed-test.aab | grep -E "\.so$|libs?/" | head -5 || true
+      - name: Upload signed release smoke bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-aab-test
+          path: release-signed-test.aab
       - name: Upload signed release smoke APK
         uses: actions/upload-artifact@v4
         with:
@@ -165,6 +180,12 @@ jobs:
         with:
           name: release-signed-test-apk
           path: rel
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-aab-test
+          path: aab
+      - name: Get bundletool
+        run: curl -fsSL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

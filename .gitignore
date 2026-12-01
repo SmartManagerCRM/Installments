@@ -13,6 +13,12 @@ captures/
 *.keystore
 !app/debug.keystore
 keystore.properties
+*.p12
+*.pfx
+*.smikey
+*.smiapp
+*.smiupl
+play-upload-*
 signing_key*.pem
 *.signing.pem
 license-generator-data/

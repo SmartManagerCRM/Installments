@@ -140,6 +140,20 @@
     <label></label><div><button class="btn primary big" id="btnApkSign">Sign the APK</button></div>
   </div>
   <input type="file" id="fileApk" accept=".apk" hidden><input type="file" id="fileApp" accept=".smiapp,.json" hidden>
+  <div class="note" style="margin-top:22px"><b>Google Play (.aab):</b> Google Play wants an <b>Android App Bundle</b> signed with an <b>upload key</b>. That is a <u>different key</u> from the app key above:
+  Google keeps the real app-signing key and re-signs what customers download. Create the upload key once (C), then sign each unsigned bundle you receive (D). Keep two offline copies of the upload key file as well.</div>
+  <div class="grid">
+    <label>C. Your Play upload key</label><div id="upKeyStatus"></div>
+    <label>Passphrase (min. 10)</label><div><input type="password" id="upPass" autocomplete="new-password"></div>
+    <label></label><div class="row">
+      <button class="btn primary" id="btnUpCreate">Create my upload key (once)</button>
+      <button class="btn" id="btnUpBackup">Download upload key backup (.smiupl)</button>
+      <button class="btn" id="btnUpRestore">Restore upload key from backup...</button>
+      <button class="btn" id="btnUpCert">Download certificate (.pem) for Play Console</button></div>
+    <label>D. Unsigned bundle</label><div><div class="row"><button class="btn" id="btnAabPick">Choose .aab file...</button><span id="aabName" class="hint">none chosen</span></div></div>
+    <label></label><div><button class="btn primary big" id="btnAabSign">Sign the bundle</button></div>
+  </div>
+  <input type="file" id="fileAab" accept=".aab" hidden><input type="file" id="fileUp" accept=".smiupl,.json" hidden>
 </section>
 
 <div id="out">Ready. Tab 2: paste the phone's Device ID or activation request, choose the validity and press "Issue license".</div>
@@ -326,7 +340,54 @@ $('btnApkSign').onclick = async () => {
   } catch (e) { fail(e); }
 };
 
-keyStatus(); appKeyStatus(); renderRegister();
+// ---------- 5b. Google Play upload key + bundle (.aab) signing
+const UPKEY_SLOT = 'smi_uploadkey_v1';
+let aabPicked = null;
+function upKeyStatus() {
+  const k = localStorage.getItem(UPKEY_SLOT);
+  let t = 'No upload key in this browser yet. Press "Create my upload key".';
+  if (k) { try { t = 'Upload key present. Certificate fingerprint: ' + JSON.parse(k).fp.slice(0, 16).toUpperCase() + '...'; } catch (e) { t = 'Stored upload key is damaged - restore it from your backup.'; } }
+  $('upKeyStatus').textContent = t;
+}
+const pemOf = (der) => '-----BEGIN CERTIFICATE-----\n' + btoa(String.fromCharCode(...der)).replace(/(.{64})/g, '$1\n') + '\n-----END CERTIFICATE-----\n';
+$('btnUpCreate').onclick = async () => {
+  try {
+    if (localStorage.getItem(UPKEY_SLOT)) throw new SMI.IssueError('An upload key already exists in this browser. Restore your backup instead of creating a second one.');
+    show('Creating the upload key (a few seconds)...');
+    const key = await SMIAPK.createAppKey({ commonName: 'SmartManager Installments Upload', organization: 'SmartManager', country: 'TN', years: 30 });
+    const file = await SMIAPK.protectAppKey(key, $('upPass').value);
+    localStorage.setItem(UPKEY_SLOT, file); upKeyStatus();
+    download('smartmanager-play-upload-key.smiupl', file);
+    show('Upload key created. A backup file (smartmanager-play-upload-key.smiupl) was downloaded.\n\nKEEP TWO COPIES OFFLINE and remember the passphrase. If it is ever lost, Google can reset the upload key (support request), but it takes days.', 'ok');
+  } catch (e) { fail(e); }
+};
+$('btnUpBackup').onclick = () => { const k = localStorage.getItem(UPKEY_SLOT); if (!k) return fail(new SMI.IssueError('No upload key to back up.')); download('smartmanager-play-upload-key.smiupl', k); show('Upload key backup downloaded. Keep two offline copies.', 'ok'); };
+$('btnUpRestore').onclick = async () => {
+  try { const f = await readFile($('fileUp')); if (!f) return; const o = JSON.parse(f.text); if (o.fmt !== 'SMI-APPKEY-1') throw new SMI.IssueError('Not a SmartManager upload key backup (.smiupl).');
+    localStorage.setItem(UPKEY_SLOT, f.text); upKeyStatus(); show('Upload key restored. Type its passphrase when you sign.', 'ok'); } catch (e) { fail(e.name === 'SyntaxError' ? new SMI.IssueError('Not a SmartManager upload key backup (.smiupl).') : e); }
+};
+$('btnUpCert').onclick = () => {
+  try { const k = localStorage.getItem(UPKEY_SLOT); if (!k) throw new SMI.IssueError('Create or restore your upload key first.');
+    const der = Uint8Array.from(atob(JSON.parse(k).cert), (c) => c.charCodeAt(0)); download('upload_certificate.pem', pemOf(der), 'text/plain');
+    show('upload_certificate.pem downloaded. It is the PUBLIC certificate (safe to share). Google Play Console asks for it only if you ever have to reset the upload key.', 'ok'); } catch (e) { fail(e); }
+};
+$('btnAabPick').onclick = async () => { const f = await readBinary($('fileAab')); if (f) { aabPicked = f; $('aabName').textContent = `${f.name} (${(f.bytes.length / 1048576).toFixed(1)} MB)`; } };
+$('btnAabSign').onclick = async () => {
+  try {
+    const k = localStorage.getItem(UPKEY_SLOT);
+    if (!k) throw new SMI.IssueError('Create your upload key first (step C).');
+    if (!aabPicked) throw new SMI.IssueError('Choose the unsigned .aab first (step D).');
+    show('Signing (large bundles take a few seconds)...');
+    const key = await SMIAPK.unlockAppKey(k, $('upPass').value);
+    const signed = await SMIAPK.signAab(aabPicked.bytes, key);
+    const sha = SMIAPK.hex(await SMIAPK.sha256(signed));
+    const out = aabPicked.name.replace(/-?unsigned/i, '').replace(/\.aab$/i, '') + '-signed.aab';
+    download(out, signed, 'application/octet-stream');
+    show(`Signed bundle downloaded: ${out}\n\nSHA-256: ${sha}\nUpload certificate fingerprint: ${key.fingerprint.slice(0, 16).toUpperCase()}...\n\nUpload THIS file in Google Play Console (Release > Production > Create new release).`, 'ok');
+  } catch (e) { fail(e); }
+};
+
+keyStatus(); appKeyStatus(); upKeyStatus(); renderRegister();
 </script>
 </body>
 </html>

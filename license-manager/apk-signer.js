@@ -208,5 +208,101 @@
     return { ok: true, certFingerprint: await certFingerprint(cert) };
   }
 
-  return { ApkError, createAppKey, protectAppKey, unlockAppKey, signApk, verifyApk, certFingerprint, sha256, hex };
+
+  // ---------------------------------------------------------------- Android App Bundle (.aab) signing (JAR signature, like jarsigner)
+  // Google Play requires the bundle to be signed with the UPLOAD key. An .aab is a zip; the signature is the classic JAR scheme:
+  // META-INF/MANIFEST.MF (SHA-256 of every entry) + META-INF/CERT.SF (SHA-256 of the manifest and of each manifest section)
+  // + META-INF/CERT.RSA (PKCS#7 SignedData, detached, RSA/SHA-256 signature over the .SF file).
+  const crcTable = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (bytes) => { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const u16le = (n) => { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, n, true); return b; };
+
+  async function inflateRaw(bytes) {
+    if (typeof DecompressionStream === 'undefined') throw new ApkError('This browser cannot read compressed bundles. Use a current Chrome, Edge or Firefox.');
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  function readZip(zip) {
+    const { eocd, cdSize, cdOffset } = locate(zip);
+    const dv = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    if (dv.getUint16(eocd + 10, true) === 0xffff) throw new ApkError('Unsupported bundle (zip64).');
+    const entries = [];
+    for (let p = cdOffset; p < cdOffset + cdSize;) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new ApkError('Damaged bundle (central directory).');
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(zip.subarray(p + 46, p + 46 + nlen));
+      const dataStart = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      entries.push({ name, method, data: zip.subarray(dataStart, dataStart + csize) });
+      p += 46 + nlen + xlen + clen;
+    }
+    return { entries, eocd, cdSize, cdOffset };
+  }
+  const wrap72 = (line) => {           // manifest lines are limited to 72 bytes; continuation lines start with one space
+    const bytes = enc.encode(line); if (bytes.length <= 70) return line + '\r\n';
+    let out = '', i = 0, first = true;
+    const text = line; // names are ASCII in a bundle
+    while (i < text.length) { const n = first ? 70 : 69; out += (first ? '' : ' ') + text.slice(i, i + n) + '\r\n'; i += n; first = false; }
+    return out;
+  };
+  // minimal DER reader: pulls the issuer Name and serial INTEGER (raw TLVs) out of our certificate
+  function certIssuerAndSerial(certDer) {
+    const tlvAt = (buf, o) => { let l = buf[o + 1], h = 2; if (l & 0x80) { const n = l & 0x7f; l = 0; for (let i = 0; i < n; i++) l = l * 256 + buf[o + 2 + i]; h = 2 + n; } return { start: o, hdr: h, len: l, end: o + h + l }; };
+    const cert = tlvAt(certDer, 0), tbs = tlvAt(certDer, cert.start + cert.hdr);
+    let o = tbs.start + tbs.hdr; let t = tlvAt(certDer, o);
+    if (certDer[o] === 0xa0) { o = t.end; t = tlvAt(certDer, o); }
+    const serial = certDer.slice(t.start, t.end); o = t.end; t = tlvAt(certDer, o);   // serial
+    o = t.end; t = tlvAt(certDer, o);                                                // signature algorithm
+    const issuer = certDer.slice(t.start, t.end);                                    // issuer Name
+    return { issuer, serial };
+  }
+  const OID_SHA256 = '2.16.840.1.101.3.4.2.1', OID_SIGNED_DATA = '1.2.840.113549.1.7.2', OID_DATA = '1.2.840.113549.1.7.1';
+  async function pkcs7Detached(sfBytes, key) {
+    const priv = await subtle.importKey('pkcs8', key.pkcs8, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+    const signature = new Uint8Array(await subtle.sign({ name: 'RSASSA-PKCS1-v1_5' }, priv, sfBytes));
+    const { issuer, serial } = certIssuerAndSerial(key.certDer);
+    const digestAlg = seq(derOid(OID_SHA256), tlv(0x05));
+    const signerInfo = seq(derInt(Uint8Array.of(1)), seq(issuer, serial), digestAlg, seq(derOid(OID_SHA256_RSA), tlv(0x05)), tlv(0x04, signature));
+    const signedData = seq(derInt(Uint8Array.of(1)), set(digestAlg), seq(derOid(OID_DATA)), tlv(0xa0, key.certDer), set(signerInfo));
+    return seq(derOid(OID_SIGNED_DATA), tlv(0xa0, signedData));
+  }
+  const b64d = async (bytes) => b64(await sha256(bytes));
+
+  /** Signs an unsigned .aab with the upload key (JAR signature). Returns the signed bundle bytes. */
+  async function signAab(aabBytes, key) {
+    const zip = aabBytes instanceof Uint8Array ? aabBytes : new Uint8Array(aabBytes);
+    const { entries, eocd, cdSize, cdOffset } = readZip(zip);
+    if (entries.some((e) => /^META-INF\/.*\.(SF|RSA|DSA|EC)$/i.test(e.name) || e.name === 'META-INF/MANIFEST.MF')) throw new ApkError('This bundle already has a signature or manifest. Use the UNSIGNED bundle.');
+    const createdBy = 'Created-By: 1.0 (SmartManager Installments)';
+    const mainSection = 'Manifest-Version: 1.0\r\n' + createdBy + '\r\n\r\n';
+    const sections = [];
+    for (const e of entries) {
+      if (e.name.endsWith('/')) continue;
+      const data = e.method === 0 ? e.data : e.method === 8 ? await inflateRaw(e.data) : (() => { throw new ApkError('Unsupported compression in the bundle.'); })();
+      sections.push({ name: e.name, text: wrap72('Name: ' + e.name) + 'SHA-256-Digest: ' + (await b64d(data)) + '\r\n\r\n' });
+    }
+    const manifest = enc.encode(mainSection + sections.map((x) => x.text).join(''));
+    let sf = 'Signature-Version: 1.0\r\n' + createdBy + '\r\nSHA-256-Digest-Manifest: ' + (await b64d(manifest)) + '\r\n\r\n';
+    for (const x of sections) sf += wrap72('Name: ' + x.name) + 'SHA-256-Digest: ' + (await b64d(enc.encode(x.text))) + '\r\n\r\n';
+    const sfBytes = enc.encode(sf);
+    const rsa = await pkcs7Detached(sfBytes, key);
+
+    const files = [['META-INF/MANIFEST.MF', manifest], ['META-INF/CERT.SF', sfBytes], ['META-INF/CERT.RSA', rsa]];
+    const locals = [], central = []; let off = cdOffset;
+    for (const [name, data] of files) {
+      const nm = enc.encode(name), crc = crc32(data);
+      const local = concat(u32(0x04034b50), u16le(20), u16le(0), u16le(0), u16le(0), u16le(0x21), u32(crc), u32(data.length), u32(data.length), u16le(nm.length), u16le(0), nm, data);
+      central.push(concat(u32(0x02014b50), u16le(20), u16le(20), u16le(0), u16le(0), u16le(0), u16le(0x21), u32(crc), u32(data.length), u32(data.length), u16le(nm.length), u16le(0), u16le(0), u16le(0), u16le(0), u32(0), u32(off), nm));
+      locals.push(local); off += local.length;
+    }
+    const newLocals = concat(...locals), newCentral = concat(...central);
+    const newEocd = zip.slice(eocd);
+    const dv = new DataView(newEocd.buffer);
+    const total = dv.getUint16(10, true) + files.length;
+    dv.setUint16(8, total, true); dv.setUint16(10, total, true);
+    dv.setUint32(12, cdSize + newCentral.length, true); dv.setUint32(16, cdOffset + newLocals.length, true);
+    return concat(zip.subarray(0, cdOffset), newLocals, zip.subarray(cdOffset, cdOffset + cdSize), newCentral, newEocd);
+  }
+
+  return { ApkError, createAppKey, protectAppKey, unlockAppKey, signApk, verifyApk, signAab, certFingerprint, sha256, hex };
 });

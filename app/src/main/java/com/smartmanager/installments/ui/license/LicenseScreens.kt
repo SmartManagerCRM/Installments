@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -125,7 +126,8 @@ fun ActivationScreen(onContinueReadOnly: () -> Unit) {
     val c = LocalContainer.current
     val lic by c.license.state.collectAsStateWithLifecycle()
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = Brand.Background) {
-        ContentColumn {
+        // edge-to-edge is enforced on Android 15+: keep the content clear of the status/navigation bars
+        ContentColumn(Modifier.safeDrawingPadding()) {
             Spacer(Modifier.height(12.dp))
             Image(painterResource(R.drawable.ic_logo), null, Modifier.size(72.dp))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, color = Brand.Navy)

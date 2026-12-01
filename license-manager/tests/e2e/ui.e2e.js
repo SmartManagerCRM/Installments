@@ -103,6 +103,21 @@ const shots = process.argv[2];
   assert.equal(chk.certFingerprint, (await A.unlockAppKey(fs.readFileSync(fk, 'utf8'), 'my long app passphrase')).fingerprint);
   if (shots) await page.screenshot({ path: path.join(shots, 'js-customer-app.png') });
 
+  // --- Google Play upload key + .aab signing (result verified with the JDK's jarsigner)
+  await page.fill('#upPass', 'my long upload passphrase');
+  [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnUpCreate')]);
+  const fu = path.join(os.tmpdir(), 'e2e.smiupl'); await dl.saveAs(fu);
+  assert.match(await waitOut(/Upload key created/), /KEEP TWO COPIES/);
+  await page.click('#btnAabSign'); assert.match(await waitOut(/Choose the unsigned \.aab first/), /unsigned \.aab first/);
+  const aabPath = path.join(os.tmpdir(), 'e2e-bundle-unsigned.aab'); fs.writeFileSync(aabPath, makeZip([['BundleConfig.pb', Buffer.from([1, 2, 3])], ['base/dex/classes.dex', Buffer.alloc(200000, 5)]], { deflate: true }));
+  const [ch2] = await Promise.all([page.waitForEvent('filechooser'), page.click('#btnAabPick')]); await ch2.setFiles(aabPath);
+  [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnAabSign')]);
+  assert.equal(dl.suggestedFilename(), 'e2e-bundle-signed.aab');
+  const signedAab = path.join(os.tmpdir(), 'e2e-bundle-signed.aab'); await dl.saveAs(signedAab);
+  const jr = require('node:child_process').spawnSync('jarsigner', ['-verify', signedAab], { encoding: 'utf8' });
+  if (jr.status !== null) assert.match(jr.stdout + jr.stderr, /jar verified/);
+  if (shots) await page.screenshot({ path: path.join(shots, 'js-customer-app-play.png') });
+
   // --- data persists across reload (localStorage)
   await page.reload(); await page.click('#tabs button[data-t=register]');
   assert.equal(await page.locator('#regBody tr').count(), 3);

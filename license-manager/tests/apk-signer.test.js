@@ -66,3 +66,42 @@ test('same key signs two releases with the same publisher certificate', async ()
   const b = await A.verifyApk(await A.signApk(bigApk(), key));
   assert.equal(a.certFingerprint, b.certFingerprint);
 });
+
+// ---- Android App Bundle signing, verified by the JDK's own jarsigner (the tool Google Play's pipeline is compatible with)
+const { spawnSync } = require('node:child_process'); const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+const haveJarsigner = spawnSync('jarsigner', ['-help'], { encoding: 'utf8' }).status !== null;
+const aab = () => makeZip([
+  ['base/', Buffer.alloc(0)],
+  ['base/manifest/AndroidManifest.xml', Buffer.from('<manifest/>'.repeat(300))],
+  ['base/dex/classes.dex', nodeCrypto.randomBytes(300000)],
+  ['BUNDLE-METADATA/com.android.tools.build.libraries/dependencies.pb', Buffer.from('deps')],
+  ['base/resources/with-a-very-long-name/that-needs-manifest-line-wrapping/because-it-exceeds-seventy-two-bytes.txt', Buffer.from('long')],
+  ['BundleConfig.pb', Buffer.from([1, 2, 3])],
+], { deflate: true });
+
+test('AAB: signed bundle verifies with jarsigner (deflated entries, long names, directory entry)', { skip: !haveJarsigner }, async () => {
+  const key = await A.createAppKey({ commonName: 'SmartManager Upload', years: 30 });
+  const signed = await A.signAab(aab(), key);
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aab-')), 'app.aab'); fs.writeFileSync(f, signed);
+  const r = spawnSync('jarsigner', ['-verify', '-strict', '-certs', '-verbose', f], { encoding: 'utf8' });
+  assert.match(r.stdout + r.stderr, /jar verified/, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /unsigned/i);
+  const k = spawnSync('keytool', ['-printcert', '-jarfile', f], { encoding: 'utf8' });
+  assert.match(k.stdout, /SmartManager Upload/);
+  assert.match(k.stdout, /SHA256withRSA/);
+  // the bundle's original entries are untouched
+  const names = spawnSync('unzip', ['-Z1', f], { encoding: 'utf8' }).stdout.split('\n');
+  for (const n of ['base/dex/classes.dex', 'BundleConfig.pb', 'META-INF/MANIFEST.MF', 'META-INF/CERT.SF', 'META-INF/CERT.RSA']) assert.ok(names.includes(n), n);
+});
+
+test('AAB: tampering after signing is detected by jarsigner; re-signing is refused', { skip: !haveJarsigner }, async () => {
+  const key = await A.createAppKey();
+  const signed = await A.signAab(aab(), key);
+  await assert.rejects(() => A.signAab(signed, key), /already has a signature/);
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aab-')), 'bad.aab');
+  const bad = Buffer.from(signed); const i = Buffer.from(bad).indexOf(Buffer.from('<manifest/>')); if (i >= 0) { /* stored data not compressed here */ }
+  // flip a byte inside the (deflated) classes.dex data region
+  bad[200] ^= 0xff; fs.writeFileSync(f, bad);
+  const r = spawnSync('jarsigner', ['-verify', f], { encoding: 'utf8' });
+  assert.doesNotMatch(r.stdout + r.stderr, /^jar verified\./m);
+});
