@@ -287,8 +287,10 @@
     const sfBytes = enc.encode(sf);
     const rsa = await pkcs7Detached(sfBytes, key);
 
+    // The three signature files go FIRST in the zip (as jarsigner does): streaming verifiers (JarInputStream) only recognise a
+    // signed jar when META-INF/MANIFEST.MF, .SF and .RSA are the first entries. The original entries are shifted by their size.
     const files = [['META-INF/MANIFEST.MF', manifest], ['META-INF/CERT.SF', sfBytes], ['META-INF/CERT.RSA', rsa]];
-    const locals = [], central = []; let off = cdOffset;
+    const locals = [], central = []; let off = 0;
     for (const [name, data] of files) {
       const nm = enc.encode(name), crc = crc32(data);
       const local = concat(u32(0x04034b50), u16le(20), u16le(0), u16le(0), u16le(0), u16le(0x21), u32(crc), u32(data.length), u32(data.length), u16le(nm.length), u16le(0), nm, data);
@@ -296,12 +298,17 @@
       locals.push(local); off += local.length;
     }
     const newLocals = concat(...locals), newCentral = concat(...central);
+    const oldCd = zip.slice(cdOffset, cdOffset + cdSize), cdv = new DataView(oldCd.buffer);
+    for (let p = 0; p < oldCd.length;) {                       // shift every original local-header offset
+      cdv.setUint32(p + 42, cdv.getUint32(p + 42, true) + newLocals.length, true);
+      p += 46 + cdv.getUint16(p + 28, true) + cdv.getUint16(p + 30, true) + cdv.getUint16(p + 32, true);
+    }
     const newEocd = zip.slice(eocd);
     const dv = new DataView(newEocd.buffer);
     const total = dv.getUint16(10, true) + files.length;
     dv.setUint16(8, total, true); dv.setUint16(10, total, true);
-    dv.setUint32(12, cdSize + newCentral.length, true); dv.setUint32(16, cdOffset + newLocals.length, true);
-    return concat(zip.subarray(0, cdOffset), newLocals, zip.subarray(cdOffset, cdOffset + cdSize), newCentral, newEocd);
+    dv.setUint32(12, oldCd.length + newCentral.length, true); dv.setUint32(16, newLocals.length + cdOffset, true);
+    return concat(newLocals, zip.subarray(0, cdOffset), newCentral, oldCd, newEocd);
   }
 
   return { ApkError, createAppKey, protectAppKey, unlockAppKey, signApk, verifyApk, signAab, certFingerprint, sha256, hex };

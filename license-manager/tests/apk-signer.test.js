@@ -85,6 +85,7 @@ test('AAB: signed bundle verifies with jarsigner (deflated entries, long names, 
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aab-')), 'app.aab'); fs.writeFileSync(f, signed);
   const r = spawnSync('jarsigner', ['-verify', '-strict', '-certs', '-verbose', f], { encoding: 'utf8' });
   assert.match(r.stdout + r.stderr, /jar verified/, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout + r.stderr, /signed in JarFile but is not signed in JarInputStream/, 'signature files must be the first zip entries');
   assert.doesNotMatch(r.stdout, /unsigned/i);
   const k = spawnSync('keytool', ['-printcert', '-jarfile', f], { encoding: 'utf8' });
   assert.match(k.stdout, /SmartManager Upload/);
