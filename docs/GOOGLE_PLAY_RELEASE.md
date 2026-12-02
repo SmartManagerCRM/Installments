@@ -4,7 +4,7 @@
 | Item | Value |
 |---|---|
 | Build system | Gradle 8.11.1 (Kotlin DSL), Android Gradle Plugin 8.9.3, Kotlin 2.0.21, JDK 17 |
-| Package name (`applicationId`) | `com.smartmanager.installments` (release). Debug builds add `.debug`. **It can never change after the first upload - it must be exactly the name you register in Play Console.** |
+| Package name (`applicationId`) | **Google Play bundle: `com.smartmanager.installments.app`** (built with `-PappId=com.smartmanager.installments.app`). The directly distributed APK keeps `com.smartmanager.installments`; debug builds add `.debug`. (The original name was taken by a mistaken Play Console entry, and a deleted app's name can never be reused.) **A Play package name can never change - it must be exactly the name you register in Play Console.** |
 | `versionName` / `versionCode` | `1.0.0` / `100 + CI run number` by default; override with `-PversionCode=N` or env `VERSION_CODE=N`. **Every upload needs a higher versionCode.** |
 | `minSdk` / `targetSdk` / `compileSdk` | 26 / **36** / 36. Google Play requires new apps and updates to target Android 16 (API 36) from 31 Aug 2026 ([policy page](https://support.google.com/googleplay/android-developer/answer/11926878)). |
 | Permissions | **None.** No INTERNET permission (the app is offline). Only `queries` for WhatsApp / https links. |
@@ -36,11 +36,11 @@ keytool -genkeypair -v -storetype PKCS12 -keystore ~/smartmanager-upload.p12 -al
 On a build machine use the `SMI_*` environment variables instead of the file. Back the keystore up in two offline places.
 
 ## 2. Getting the bundle
-* **From CI (no tools needed):** `https://github.com/SmartManagerCRM/Installments/raw/ci-artifacts/SmartManagerInstallments-release-UNSIGNED.aab` (built from the latest commit; uses the production license key in `app/src/main/res/raw/license_public_key.pem`). Sign it as in step 1.
-* **Locally:** `./gradlew :app:bundleRelease` (needs JDK 17 + Android SDK 36). Path: `app/build/outputs/bundle/release/app-release.aab`.
+* **From CI (no tools needed):** `https://github.com/SmartManagerCRM/Installments/raw/ci-artifacts/SmartManagerInstallments-play-UNSIGNED.aab` (built from the latest commit with package name `com.smartmanager.installments.app`; uses the production license key in `app/src/main/res/raw/license_public_key.pem`). Sign it as in step 1.
+* **Locally:** `./gradlew :app:bundleRelease -PappId=com.smartmanager.installments.app` (needs JDK 17 + Android SDK 36). Path: `app/build/outputs/bundle/release/app-release.aab`.
 
 ## 3. Play Console checklist (things only you can do)
-1. Create the app with the **package name above** (Play Console -> Create app). Turn on **Play App Signing** at the first upload.
+1. Create the app with the **package name above** (Play Console -> Create app: enter `com.smartmanager.installments.app` in the Package name field). Turn on **Play App Signing** at the first upload.
 2. **Store listing:** app icon 512x512 PNG, feature graphic 1024x500, at least 2 phone screenshots (1080 px wide or more; use real ones), short + full description.
 3. **Privacy policy URL** (mandatory even for an offline app: say that all data stays on the device and nothing is collected or sent).
 4. **Data safety form:** "no data collected, no data shared" is accurate: the app has no INTERNET permission and `allowBackup=false`.
@@ -52,7 +52,7 @@ On a build machine use the `SMI_*` environment variables instead of the file. Ba
 ## 4. Risks to settle before submitting (not code problems)
 * **Reviewer access.** Licenses are bound to a device, so Google's reviewers cannot activate the app and may reject it ("app access"). Options: add a time-limited trial / demo mode (a small code change - ask), or give Google a documented demo path in the *App access* section.
 * **Payments policy.** The app is unlocked by a license sold outside Google Play. Read Google Play's Payments policy for apps that unlock functionality bought elsewhere and decide whether your sales model fits (or whether the Play version needs a free trial + Play Billing).
-* **Two channels, two signatures.** A phone with the directly distributed APK (signed with your app key) cannot be updated from Play (signed by Google's key): the customer must uninstall first (back up from Settings -> Backup). Pick one channel per customer.
+* **Two channels = two separate apps.** The Play version (`...installments.app`) and the directly distributed APK (`...installments`) can be installed side by side but share no data or activation: a customer moving from one to the other needs a backup/restore and a new license (the Device ID differs). Pick one channel per customer.
 * The first upload fixes the package name and the upload-key identity: double-check both.
 
 ## 5. Every later release

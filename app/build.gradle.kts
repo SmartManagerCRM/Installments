@@ -23,7 +23,9 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.smartmanager.installments"
+        // The directly distributed APK keeps this id. The Google Play bundle is built with -PappId=com.smartmanager.installments.app
+        // (the Play Console entry for the original id was taken by mistake), so the two channels are separate apps.
+        applicationId = (findProperty("appId") as String?) ?: System.getenv("SMI_APP_ID") ?: "com.smartmanager.installments"
         minSdk = 26
         targetSdk = 36 // Google Play: new apps and updates must target Android 16 (API 36) from 31 Aug 2026
         // versionCode must increase with every upload to Google Play. Override with -PversionCode=N or VERSION_CODE=N;

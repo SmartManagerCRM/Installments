@@ -3,6 +3,7 @@
 R=https://raw.githubusercontent.com/SmartManagerCRM/Installments
 P=com.smartmanager.installments.debug
 REL=com.smartmanager.installments
+PLAY=com.smartmanager.installments.app   # Google Play bundle package
 FAILS=0
 need() { if ! grep -q "$1" "$2"; then echo "REQUIRED STEP FAILED: expected '$1' in $2"; FAILS=$((FAILS+1)); fi; }
 NEW=$(ls apk/*.apk)
@@ -34,15 +35,15 @@ adb logcat -d | grep -c "FATAL EXCEPTION" | tee crash.count
 [ "$(cat crash.count)" = "0" ] || { echo "REQUIRED STEP FAILED: crash during launch"; FAILS=$((FAILS+1)); }
 
 echo "=== D) Google Play path: the signed .aab -> device-specific APKs (bundletool) -> install -> launch ==="
-adb uninstall $REL >/dev/null 2>&1
+adb uninstall $PLAY >/dev/null 2>&1
 java -jar bundletool.jar build-apks --bundle=aab/release-signed-test.aab --output=play.apks --overwrite \
   --ks=app/debug.keystore --ks-pass=pass:android --ks-key-alias=androiddebugkey --key-pass=pass:android 2>&1 | tail -3
 java -jar bundletool.jar install-apks --apks=play.apks 2>&1 | tee d1.log | tail -5
-adb shell pm list packages $REL | tee d2.log; need "package:$REL" d2.log
-adb shell am start -W -n $REL/com.smartmanager.installments.MainActivity | tee d3.log; need "Status: ok" d3.log
+adb shell pm list packages $PLAY | tee d2.log; need "package:$PLAY" d2.log
+adb shell am start -W -n $PLAY/com.smartmanager.installments.MainActivity | tee d3.log; need "Status: ok" d3.log
 sleep 6
-adb shell pidof $REL | tee d4.log; [ -s d4.log ] || { echo "REQUIRED STEP FAILED: bundle-installed app not running"; FAILS=$((FAILS+1)); }
-adb shell dumpsys package $REL | grep -E "versionName|targetSdk|versionCode" | head -4
+adb shell pidof $PLAY | tee d4.log; [ -s d4.log ] || { echo "REQUIRED STEP FAILED: bundle-installed app not running"; FAILS=$((FAILS+1)); }
+adb shell dumpsys package $PLAY | grep -E "versionName|targetSdk|versionCode" | head -4
 adb logcat -d | grep -c "FATAL EXCEPTION" | tee crash2.count
 [ "$(cat crash2.count)" = "0" ] || { echo "REQUIRED STEP FAILED: crash (bundle install)"; FAILS=$((FAILS+1)); }
 echo "FAILS=$FAILS"
