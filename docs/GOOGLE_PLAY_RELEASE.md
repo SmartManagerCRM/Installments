@@ -20,7 +20,7 @@ a bundle comes from you. Create it **once**, in the License Manager (`license-ma
 1. Type a passphrase (10+ characters) -> **Create my upload key (once)**. A `smartmanager-play-upload-key.smiupl` file downloads.
 2. Keep **two copies offline** (USB stick + another place) and remember the passphrase. Never email it, never put it on GitHub.
    If you lose it, Google can reset the upload key through a support request (takes days) - the app itself is not lost.
-3. Each release: choose the **unsigned `.aab`** (from CI: `SmartManagerInstallments-release-UNSIGNED.aab` on the `ci-artifacts` branch) -> **Sign the bundle** -> upload the signed file.
+3. Each release: choose the **unsigned `.aab`** (from CI: `SmartManagerInstallments-play-UNSIGNED.aab` on the `ci-artifacts` branch) -> **Sign the bundle** -> upload the signed file.
 
 This signer was verified against the JDK's own `jarsigner` and `bundletool validate` (see `license-manager/tests`). The page works offline; nothing is uploaded.
 
