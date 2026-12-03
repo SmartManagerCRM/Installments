@@ -41,11 +41,16 @@ class KeystoreSecureStore(context: Context, prefsName: String = "smi_play_secure
         null // unreadable = missing
     }
 
+    /** Best effort: a device whose Keystore misbehaves must never crash the app. The value is then simply not cached (the next refresh re-reads Google Play). */
     override fun put(key: String, value: String) {
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.ENCRYPT_MODE, key())
-        val enc = c.doFinal(value.toByteArray(Charsets.UTF_8))
-        prefs.edit().putString(key, Base64.encodeToString(c.iv + enc, Base64.NO_WRAP)).apply()
+        try {
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.ENCRYPT_MODE, key())
+            val enc = c.doFinal(value.toByteArray(Charsets.UTF_8))
+            prefs.edit().putString(key, Base64.encodeToString(c.iv + enc, Base64.NO_WRAP)).apply()
+        } catch (e: Exception) {
+            // not cached
+        }
     }
 
     override fun remove(key: String) { prefs.edit().remove(key).apply() }
