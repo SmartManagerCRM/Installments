@@ -54,6 +54,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -66,15 +69,15 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
       - name: Core (pure Kotlin) tests
-        run: ./gradlew :core:test --stacktrace
+        run: ./gradlew :core:test --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
       - name: App unit tests (Robolectric, in-memory Room)
         timeout-minutes: 20
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
       - name: Play edition unit tests (subscription screens; -Pedition=play)
         timeout-minutes: 20
-        run: ./gradlew :app:testDebugUnitTest -Pedition=play --tests 'com.smartmanager.installments.play.*' --stacktrace
+        run: ./gradlew :app:testDebugUnitTest -Pedition=play --tests 'com.smartmanager.installments.play.*' --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
       - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
       - name: Inspect APK (signature, alignment, manifest)
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
@@ -93,11 +96,11 @@ jobs:
         run: |
           KEY=app/src/main/res/raw/license_public_key.pem
           if grep -q PLACEHOLDER "$KEY"; then echo "Production license key not added yet - customer build skipped."; exit 0; fi
-          ./gradlew :app:assembleRelease --stacktrace
+          ./gradlew :app:assembleRelease --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
           mkdir -p customer && cp app/build/outputs/apk/release/*.apk customer/SmartManagerInstallments-customer-UNSIGNED.apk
           # Google Play bundle: its own package name (see docs/GOOGLE_PLAY_RELEASE.md)
           # Google Play SUBSCRIPTION edition bundle: its own package name, no offline licenses (see docs/PLAY_SUBSCRIPTION_EDITION.md)
-          ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace
+          ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
           cp app/build/outputs/bundle/release/app-release.aab customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab
           echo "built customer build with key $(sha256sum $KEY | cut -c1-16)"
       - name: Publish build outputs to the ci-artifacts branch
@@ -130,10 +133,10 @@ jobs:
           export SMI_LICGEN_PASSPHRASE=ci-throwaway-passphrase-not-a-secret
           (cd license-generator && python -m smilicgen --home "$RUNNER_TEMP/ci-gen" init-keys \
              && python -m smilicgen --home "$RUNNER_TEMP/ci-gen" export-public --out ../app/src/main/res/raw/license_public_key.pem)
-          ./gradlew :app:assembleRelease --stacktrace
+          ./gradlew :app:assembleRelease --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/release-unsigned.apk"
-          ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace
+          ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
           echo "== permissions =="; "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" || true
           if "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" | grep -q INTERNET; then echo "INTERNET permission found!"; exit 1; fi
           echo "== key-like files inside the APK =="; unzip -l "$APK" | grep -i -E "pem|\.key|keystore" || true
@@ -165,7 +168,7 @@ jobs:
           name: release-signed-test-apk
           path: release-signed-test.apk
       - name: Lint (debug)
-        run: ./gradlew :app:lintDebug
+        run: ./gradlew :app:lintDebug 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
         continue-on-error: true
       - name: Upload test reports
         if: always()
@@ -179,6 +182,22 @@ jobs:
             core/build/test-results
             app/build/reports/lint-results-debug.html
             app/build/screenshots
+
+      - name: Publish build log (readable on the ci-logs branch)
+        if: always() && github.event_name == 'push'
+        run: |
+          mkdir -p /tmp/logs
+          {
+            echo "commit: $GITHUB_SHA"; echo
+            echo "== compile errors / failures =="
+            grep -nE "^e: |error:|FAILED|What went wrong" -A4 "$RUNNER_TEMP/gradle.log" 2>/dev/null | head -250
+            echo; echo "== failed tests =="
+            grep -rhoE '<testcase name="[^"]+"[^>]*>\s*<failure message="[^"]{0,400}' app/build/test-results core/build/test-results 2>/dev/null | head -40
+            echo; echo "== tail =="; tail -120 "$RUNNER_TEMP/gradle.log" 2>/dev/null
+          } > /tmp/logs/BUILD_LOG.txt
+          cd /tmp/logs && git init -q -b ci-logs && git add -A \
+            && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "log for $GITHUB_SHA" \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-logs
 
   install-test:
     # Installs the freshly built debug APK on a real Android emulator and launches it (reports the exact installer error if any).
