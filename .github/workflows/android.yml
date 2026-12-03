@@ -186,6 +186,7 @@ jobs:
       - name: Publish build log (readable on the ci-logs branch)
         if: always() && github.event_name == 'push'
         run: |
+          set +e +o pipefail
           mkdir -p /tmp/logs
           {
             echo "commit: $GITHUB_SHA"; echo
