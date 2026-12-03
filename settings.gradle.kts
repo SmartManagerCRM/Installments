@@ -8,7 +8,7 @@ pluginManagement {
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google\\.(android|testing).*")
+                includeGroupByRegex("com\\.google\\.(android|testing|firebase).*") // firebase-encoders: transitive dependency of Play Billing
                 includeGroupByRegex("androidx.*")
             }
         }
@@ -24,7 +24,7 @@ dependencyResolutionManagement {
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google\\.(android|testing).*")
+                includeGroupByRegex("com\\.google\\.(android|testing|firebase).*") // firebase-encoders: transitive dependency of Play Billing
                 includeGroupByRegex("androidx.*")
             }
         }
