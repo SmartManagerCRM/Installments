@@ -87,7 +87,9 @@ fun SettingsMenuScreen(onBack: () -> Unit, onSection: (String) -> Unit, onProduc
             MenuItem(Icons.Filled.Backup, R.string.backup_restore) { onSection("backup") }
             MenuItem(Icons.Filled.Language, R.string.language) { onSection("language") }
             MenuItem(Icons.Filled.Chat, R.string.reminder_templates) { onSection("templates") }
-            MenuItem(Icons.Filled.VerifiedUser, R.string.license_info) { onSection("license") }
+            val edition = c.edition
+            if (edition != null) MenuItemText(Icons.Filled.VerifiedUser, edition.settingsTitle()) { onSection("license") }
+            else MenuItem(Icons.Filled.VerifiedUser, R.string.license_info) { onSection("license") }
             if (BuildConfig.DEMO_DATA_ENABLED || hasDemo) MenuItem(Icons.Filled.Science, R.string.demo_data) { onSection("demo") }
             MenuItem(Icons.Filled.Info, R.string.about) { onSection("about") }
         }
@@ -95,11 +97,14 @@ fun SettingsMenuScreen(onBack: () -> Unit, onSection: (String) -> Unit, onProduc
 }
 
 @Composable
-private fun MenuItem(icon: ImageVector, label: Int, onClick: () -> Unit) {
+private fun MenuItem(icon: ImageVector, label: Int, onClick: () -> Unit) = MenuItemText(icon, stringResource(label), onClick)
+
+@Composable
+private fun MenuItemText(icon: ImageVector, label: String, onClick: () -> Unit) {
     SMCard(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = Brand.Blue)
-            Text(stringResource(label), Modifier.weight(1f).padding(horizontal = 14.dp), style = MaterialTheme.typography.titleSmall)
+            Text(label, Modifier.weight(1f).padding(horizontal = 14.dp), style = MaterialTheme.typography.titleSmall)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Brand.Muted)
         }
     }
@@ -111,14 +116,15 @@ fun SettingsSectionScreen(section: String, onBack: () -> Unit) {
         "business" -> R.string.business_profile; "backup" -> R.string.backup_restore; "language" -> R.string.language
         "templates" -> R.string.reminder_templates; "license" -> R.string.license_info; "demo" -> R.string.demo_data; else -> R.string.about
     }
+    val edition = LocalContainer.current.edition
     Column {
-        SMTopBar(stringResource(title), onBack = onBack)
+        SMTopBar(if (section == "license" && edition != null) edition.settingsTitle() else stringResource(title), onBack = onBack)
         when (section) {
             "business" -> BusinessSection()
             "backup" -> BackupSection()
             "language" -> LanguageSection()
             "templates" -> TemplatesSection()
-            "license" -> LicenseScreen()
+            "license" -> if (edition != null) edition.SettingsSection() else LicenseScreen()
             "demo" -> DemoSection()
             else -> AboutSection()
         }

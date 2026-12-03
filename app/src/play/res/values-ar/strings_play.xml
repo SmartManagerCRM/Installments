@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play edition strings (subscription). Prices come from Google Play, never from here. -->
+<resources>
+    <string name="ps_settings_title">الاشتراك</string>
+    <string name="ps_locked_title">اشترك في SmartManager Installments</string>
+    <string name="ps_trial_headline">جرّب مجاناً لمدة %1$d يوماً</string>
+    <string name="ps_then_price">ثم %1$s لكل %2$s</string>
+    <string name="ps_price_line">%1$s لكل %2$s</string>
+    <string name="ps_terms_trial">لن يتم خصم أي مبلغ خلال فترة التجربة المجانية (%1$d يوماً). عند انتهائها يبدأ اشتراكك تلقائياً بسعر %2$s لكل %3$s ويُخصم من حسابك في Google Play، ما لم تلغِه قبل انتهاء التجربة.</string>
+    <string name="ps_terms_plain">يتجدد اشتراكك تلقائياً كل %1$s بسعر %2$s ويُخصم من حسابك في Google Play حتى تلغيه.</string>
+    <string name="ps_terms_cancel">يمكنك الإلغاء في أي وقت من Google Play: القائمة > المدفوعات والاشتراكات > الاشتراكات > SmartManager Installments. يوقف الإلغاء التجديد التالي، وتحتفظ بالوصول حتى نهاية الفترة المدفوعة.</string>
+    <string name="ps_period_week">أسبوع</string>
+    <string name="ps_period_month">شهر</string>
+    <string name="ps_period_year">سنة</string>
+    <string name="ps_period_n_months">%1$d أشهر</string>
+    <string name="ps_period_n_days">%1$d يوماً</string>
+    <string name="ps_start_trial">ابدأ التجربة المجانية</string>
+    <string name="ps_subscribe">اشترك</string>
+    <string name="ps_restore">استعادة المشتريات</string>
+    <string name="ps_manage">إدارة الاشتراك</string>
+    <string name="ps_readonly">عرض بياناتي (للقراءة فقط)</string>
+    <string name="ps_readonly_hint">لا تُحذف بياناتك أبداً. في وضع القراءة فقط يمكنك عرضها وتصديرها دون إضافة أو تعديل.</string>
+    <string name="ps_offers_unavailable">تعذّر تحميل تفاصيل الاشتراك من Google Play. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="ps_retry">حاول مرة أخرى</string>
+    <string name="ps_dismiss">حسناً</string>
+    <string name="ps_status_trial">التجربة المجانية فعّالة</string>
+    <string name="ps_status_active">الاشتراك فعّال</string>
+    <string name="ps_status_canceled">ملغى - الوصول حتى %1$s</string>
+    <string name="ps_status_grace">مشكلة في الدفع - صحّح وسيلة الدفع في Google Play للحفاظ على الوصول</string>
+    <string name="ps_status_hold">الحساب معلّق - حدّث وسيلة الدفع في Google Play لفتح التطبيق</string>
+    <string name="ps_status_pending">الدفع قيد الانتظار - يُفتح التطبيق عندما يؤكد Google Play الدفع</string>
+    <string name="ps_status_paused">الاشتراك متوقف مؤقتاً</string>
+    <string name="ps_status_expired">انتهى الاشتراك</string>
+    <string name="ps_status_none">لا يوجد اشتراك فعّال</string>
+    <string name="ps_trial_ends">تنتهي التجربة</string>
+    <string name="ps_renews">يتجدد في</string>
+    <string name="ps_access_until">الوصول حتى</string>
+    <string name="ps_last_checked">آخر تحقق</string>
+    <string name="ps_msg_pending">الدفع قيد الانتظار. يُفتح التطبيق عندما يؤكده Google Play.</string>
+    <string name="ps_msg_canceled">تم إلغاء الشراء.</string>
+    <string name="ps_msg_failed">تعذّر إتمام الشراء. حاول مرة أخرى.</string>
+    <string name="ps_msg_restored">تمت استعادة الاشتراك.</string>
+    <string name="ps_msg_nothing">لم يُعثر على اشتراك لهذا الحساب في Google.</string>
+    <string name="ps_msg_unavailable">Google Play غير متاح حالياً. يبقى وصولك محفوظاً ريثما نعيد المحاولة.</string>
+    <string name="ps_banner_trial">تجربة مجانية حتى %1$s. يمكنك إدارتها من الإعدادات > الاشتراك.</string>
+    <string name="ps_banner_grace">مشكلة في الدفع: صحّح وسيلة الدفع في Google Play للحفاظ على الوصول.</string>
+    <string name="ps_banner_canceled">تم إلغاء الاشتراك - الوصول حتى %1$s.</string>
+    <string name="ps_banner_readonly">وضع القراءة فقط: اشترك لإضافة السجلات أو تعديلها.</string>
+</resources>

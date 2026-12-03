@@ -37,5 +37,6 @@ rootProject.name = "SmartManagerInstallments"
 include(":core")
 // `-PcoreOnly` builds only the pure-Kotlin business-logic module (no Android SDK required).
 if (!providers.gradleProperty("coreOnly").isPresent) {
+    include(":billing") // Google Play Billing + entitlement (reusable); only the Play edition of :app depends on it
     include(":app")
 }

@@ -35,11 +35,14 @@ class AppContainer(
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val ticker = TodayTicker(clock)
     val license = LicenseManager(db, clock, secrets, keyRing, BuildConfig.VERSION_NAME)
+    /** Null in the direct (offline license) edition; the Google Play subscription edition otherwise. See Edition.kt. */
+    val edition: EditionRuntime? = EditionFactory.create(context)
+    private val writeGuard = edition?.writeGuard ?: license.writeGuard
     val settings = SettingsRepository(db)
-    val ledger = LedgerRepository(db, clock, license.writeGuard)
-    val customers = CustomerRepository(db, clock, license.writeGuard)
-    val products = ProductRepository(db, clock, license.writeGuard)
-    val collection = CollectionRepository(db, clock, license.writeGuard)
+    val ledger = LedgerRepository(db, clock, writeGuard)
+    val customers = CustomerRepository(db, clock, writeGuard)
+    val products = ProductRepository(db, clock, writeGuard)
+    val collection = CollectionRepository(db, clock, writeGuard)
     val backup = BackupService(context, db, clock, BuildConfig.VERSION_NAME)
     val demo = DemoData(db, ledger, clock)
     val reports = ReportBuilder(context, db, settings, clock)

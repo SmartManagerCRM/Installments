@@ -18,6 +18,12 @@ val keystoreProps = Properties().apply {
 }
 fun signingValue(prop: String, env: String): String? = keystoreProps.getProperty(prop) ?: System.getenv(env)
 
+// EDITIONS. Default = DIRECT edition (offline license system, unchanged). `-Pedition=play` builds the Google Play SUBSCRIPTION edition:
+// separate source set (src/play), separate string resources, Play Billing (:billing) and its own package/product configuration.
+val playEdition = (findProperty("edition") as String?) == "play"
+fun buildValue(prop: String, env: String): String = (findProperty(prop) as String?) ?: System.getenv(env) ?: ""
+fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "com.smartmanager.installments"
     compileSdk = 36
@@ -34,6 +40,11 @@ android {
             ?: (100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0))
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "PLAY_EDITION", "$playEdition")
+        // Play edition settings (empty in the direct edition). Subscription id, verification backend and the Play public key come from the build.
+        buildConfigField("String", "PLAY_PRODUCT_ID", quoted(buildValue("playProductId", "SMI_PLAY_PRODUCT_ID").ifEmpty { "smartmanager_pro" }))
+        buildConfigField("String", "PLAY_BACKEND_URL", quoted(buildValue("playBackendUrl", "SMI_PLAY_BACKEND_URL")))
+        buildConfigField("String", "PLAY_LICENSE_KEY", quoted(buildValue("playLicenseKey", "SMI_PLAY_LICENSE_KEY")))
     }
 
     // Only Arabic, French and English resources are shipped (smaller APK, no stray translations from libraries).
@@ -84,6 +95,18 @@ android {
         language { enableSplit = false }
     }
 
+    sourceSets {
+        getByName("main") {
+            if (playEdition) {
+                java.srcDir("src/play/java")
+                res.srcDir("src/play/res")
+            } else {
+                java.srcDir("src/direct/java")
+            }
+        }
+        if (playEdition) getByName("test") { java.srcDir("src/testPlay/java") }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -122,6 +145,7 @@ ksp {
 
 dependencies {
     implementation(project(":core"))
+    if (playEdition) implementation(project(":billing")) // Google Play Billing + entitlement (adds the INTERNET permission for the verification backend)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)

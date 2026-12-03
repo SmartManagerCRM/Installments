@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         // Re-evaluate the date (overdue flips at midnight / after a date change) and the license (expiry, clock changes).
         container.ticker.refresh()
+        container.edition?.onResume()
         lifecycleScope.launch { container.license.refresh() }
     }
 }

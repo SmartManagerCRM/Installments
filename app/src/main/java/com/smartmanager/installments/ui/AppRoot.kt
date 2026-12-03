@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,11 +73,14 @@ fun AppRoot(container: AppContainer, windowSize: WindowSizeClass) {
     val fmt = remember(lang, settings.dateFormat, settings.currency) { Formatters(lang, settings.dateFormat, settings.currency) }
     val snack = remember { SnackbarHostState() }
     var readOnlyChosen by rememberSaveable { mutableStateOf(false) }
+    val edition = container.edition
+    val editionWrites by (edition?.writesAllowed ?: remember { MutableStateFlow(true) }).collectAsStateWithLifecycle()
 
     SmartManagerTheme {
-        ProvideAppLocals(container, fmt, settings, readOnly = !lic.allowsWrites) {
+        ProvideAppLocals(container, fmt, settings, readOnly = if (edition != null) !editionWrites else !lic.allowsWrites) {
             CompositionLocalProvider(LocalSnack provides snack) {
                 when {
+                    edition != null -> edition.Gate { MainShell(windowSize, snack, licenseBanner = false) }
                     !ready -> Box(Modifier.fillMaxSize())
                     lic.status in NOT_USABLE && !readOnlyChosen -> ActivationScreen(onContinueReadOnly = { readOnlyChosen = true })
                     else -> MainShell(windowSize, snack)
@@ -98,7 +102,7 @@ private val items = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState) {
+internal fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState, licenseBanner: Boolean = true) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
@@ -129,7 +133,7 @@ private fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState) {
                 }
             }
             Column(Modifier.weight(1f).fillMaxSize()) {
-                LicenseBanner { nav.navigate(Routes.settingsSection("license")) }
+                if (licenseBanner) LicenseBanner { nav.navigate(Routes.settingsSection("license")) }
                 AppNavHost(nav, wide)
             }
         }

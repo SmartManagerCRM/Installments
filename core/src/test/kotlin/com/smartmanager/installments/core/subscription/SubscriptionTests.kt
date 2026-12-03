@@ -211,3 +211,111 @@ class BackendInteropTests {
         assertIs<EnvelopeResult.Failed>(verify(otherRing, "active.json"))
     }
 }
+
+class OfferModelTests {
+    private fun phase(price: String, micros: Long, period: String, cycles: Int, rec: Boolean) = OfferPhase(price, micros, "TND", IsoPeriod.parse(period)!!, cycles, rec)
+    private val trialOffer = SubscriptionOffer("pro", "monthly", "freetrial7d", "tok-trial", listOf(phase("Free", 0, "P7D", 1, false), phase("TND 29.900", 29_900_000, "P1M", 0, true)))
+    private val plain = SubscriptionOffer("pro", "monthly", null, "tok-plain", listOf(phase("TND 29.900", 29_900_000, "P1M", 0, true)))
+
+    @Test fun `iso periods parse`() {
+        assertEquals(7, IsoPeriod.parse("P7D")!!.approxDays); assertEquals(7, IsoPeriod.parse("P1W")!!.approxDays)
+        assertEquals(30, IsoPeriod.parse("P1M")!!.approxDays); assertEquals(365, IsoPeriod.parse("P1Y")!!.approxDays)
+        assertEquals(null, IsoPeriod.parse("garbage")); assertEquals(null, IsoPeriod.parse("P"))
+    }
+
+    @Test fun `trial offer is preferred and exposes trial and recurring phases`() {
+        val chosen = OfferSelector.choose(listOf(plain, trialOffer))!!
+        assertEquals("tok-trial", chosen.offerToken)
+        assertEquals(7, chosen.trial!!.period.approxDays); assertEquals("TND 29.900", chosen.recurring!!.formattedPrice)
+        assertEquals("tok-plain", OfferSelector.choose(listOf(plain))!!.offerToken)   // returning customer: Play lists no trial offer
+        assertEquals(null, OfferSelector.choose(emptyList()))
+        assertEquals(null, plain.trial)
+    }
+}
+
+class SubscriptionResolverTests {
+    private val now = 1_800_000_000_000L
+    private val mine = setOf("pro")
+    private fun buy(token: String, state: PlayPurchaseState = PlayPurchaseState.PURCHASED, ack: Boolean = false, auto: Boolean = true) = PlayPurchase(token, listOf("pro"), state, ack, auto)
+    private fun server(token: String, state: SubState = SubState.ACTIVE, expiry: Long = now + 30 * DAY) = Entitlement("pro", state, expiry, null, false, true, now, EvidenceSource.SERVER, token)
+    private fun resolve(
+        purchases: List<PlayPurchase>, outcomes: Map<String, VerifyOutcome> = emptyMap(), backend: Boolean = true, ok: Boolean = true,
+        sig: Map<String, Boolean> = emptyMap(), cached: Entitlement? = null,
+    ) = SubscriptionResolver.resolve(PlayQuery(ok, purchases), mine, backend, outcomes, sig, cached, now)
+
+    @Test fun `verified purchase unlocks and is acknowledged once`() {
+        val r = resolve(listOf(buy("a")), mapOf("a" to VerifyOutcome.Verified(server("a"))))
+        assertTrue(EntitlementPolicy.decide(r.entitlement, now).granted); assertEquals(listOf("a"), r.acknowledge)
+        val again = resolve(listOf(buy("a", ack = true)), mapOf("a" to VerifyOutcome.Verified(server("a"))))
+        assertEquals(emptyList(), again.acknowledge)
+    }
+
+    @Test fun `pending purchase never unlocks and is never acknowledged`() {
+        val r = resolve(listOf(buy("p", PlayPurchaseState.PENDING)))
+        assertEquals(SubState.PENDING, r.entitlement!!.state); assertFalse(EntitlementPolicy.decide(r.entitlement, now).granted); assertEquals(emptyList(), r.acknowledge)
+    }
+
+    @Test fun `play query failure keeps the cached entitlement (no lock from a service hiccup)`() {
+        val cached = server("a")
+        val r = resolve(emptyList(), ok = false, cached = cached)
+        assertEquals(cached, r.entitlement); assertTrue(r.keptCache)
+    }
+
+    @Test fun `empty play answer clears access (expired or refunded subscriptions disappear)`() {
+        val r = resolve(emptyList(), cached = server("a"))
+        assertEquals(null, r.entitlement); assertFalse(r.keptCache)
+        assertFalse(EntitlementPolicy.decide(r.entitlement, now).granted)
+    }
+
+    @Test fun `backend unreachable keeps the last confirmed evidence for that purchase`() {
+        val cached = server("a")
+        val r = resolve(listOf(buy("a", ack = true)), mapOf("a" to VerifyOutcome.Unavailable), cached = cached)
+        assertEquals(cached, r.entitlement)
+    }
+
+    @Test fun `backend unreachable on a brand new purchase needs Google's signature, then trusts briefly`() {
+        val none = resolve(listOf(buy("n")), mapOf("n" to VerifyOutcome.Unavailable))
+        assertEquals(null, none.entitlement)
+        val signed = resolve(listOf(buy("n")), mapOf("n" to VerifyOutcome.Unavailable), sig = mapOf("n" to true))
+        assertTrue(EntitlementPolicy.decide(signed.entitlement, now).granted)
+        assertEquals(EvidenceSource.PLAY_LOCAL, signed.entitlement!!.source)
+    }
+
+    @Test fun `backend says rejected or the signature is forged means no access`() {
+        assertEquals(null, resolve(listOf(buy("x")), mapOf("x" to VerifyOutcome.Rejected)).entitlement)
+        assertEquals(null, resolve(listOf(buy("y")), mapOf("y" to VerifyOutcome.Verified(server("y"))), sig = mapOf("y" to false)).entitlement)
+    }
+
+    @Test fun `backend verdict ON_HOLD or EXPIRED locks even though Play still lists the purchase`() {
+        for (s in listOf(SubState.ON_HOLD, SubState.EXPIRED, SubState.REVOKED)) {
+            val r = resolve(listOf(buy("a", ack = true)), mapOf("a" to VerifyOutcome.Verified(server("a", s))))
+            assertFalse(EntitlementPolicy.decide(r.entitlement, now).granted, "$s")
+            assertEquals(emptyList(), r.acknowledge)
+        }
+    }
+
+    @Test fun `no backend configured uses Play's report, respecting a cancelled subscription`() {
+        val r = resolve(listOf(buy("a", auto = false)), backend = false)
+        assertEquals(SubState.CANCELED, r.entitlement!!.state); assertTrue(EntitlementPolicy.decide(r.entitlement, now).granted)
+        assertEquals(listOf("a"), r.acknowledge)
+        assertEquals(null, resolve(listOf(buy("a")), backend = false, sig = mapOf("a" to false)).entitlement)
+    }
+
+    @Test fun `foreign products and duplicates are ignored and the best entitlement wins`() {
+        val other = PlayPurchase("z", listOf("other"), PlayPurchaseState.PURCHASED, false)
+        val r = resolve(listOf(buy("a"), buy("a"), other, buy("b")), mapOf(
+            "a" to VerifyOutcome.Verified(server("a", expiry = now + 5 * DAY)), "b" to VerifyOutcome.Verified(server("b", expiry = now + 90 * DAY))))
+        assertEquals("b", r.entitlement!!.tokenHash)
+        assertEquals(setOf("a", "b"), r.acknowledge.toSet())
+    }
+}
+
+class EntitlementCodecTests {
+    @Test fun `round trip keeps every field and bad data decodes to null`() {
+        val e = Entitlement("pro", SubState.IN_GRACE_PERIOD, 1_800_000_000_000, 1_800_100_000_000, true, false, 1_799_000_000_000, EvidenceSource.SERVER, "abc")
+        assertEquals(e, EntitlementCodec.decode(EntitlementCodec.encode(e)))
+        val local = Entitlement("pro", SubState.ACTIVE, null, null, false, true, 5, EvidenceSource.PLAY_LOCAL, "t")
+        assertEquals(local, EntitlementCodec.decode(EntitlementCodec.encode(local)))
+        assertEquals(null, EntitlementCodec.decode("{broken")); assertEquals(null, EntitlementCodec.decode(null)); assertEquals(null, EntitlementCodec.decode(""))
+    }
+}

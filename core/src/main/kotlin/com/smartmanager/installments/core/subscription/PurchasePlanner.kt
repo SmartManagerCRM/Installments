@@ -8,6 +8,8 @@ data class PlayPurchase(
     val productIds: List<String>,
     val state: PlayPurchaseState,
     val acknowledged: Boolean,
+    /** Play's `isAutoRenewing`: false means the user cancelled (access continues until the paid period ends). */
+    val autoRenewing: Boolean = true,
 )
 
 enum class PurchaseAction {

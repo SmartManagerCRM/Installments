@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play edition strings (subscription). Prices come from Google Play, never from here. -->
+<resources>
+    <string name="ps_settings_title">Abonnement</string>
+    <string name="ps_locked_title">Abonnez-vous à SmartManager Installments</string>
+    <string name="ps_trial_headline">Essayez gratuitement pendant %1$d jours</string>
+    <string name="ps_then_price">puis %1$s par %2$s</string>
+    <string name="ps_price_line">%1$s par %2$s</string>
+    <string name="ps_terms_trial">Vous ne serez pas débité pendant l\'essai gratuit de %1$d jours. À son terme, votre abonnement démarre automatiquement à %2$s par %3$s, débité sur votre compte Google Play, sauf annulation avant la fin de l\'essai.</string>
+    <string name="ps_terms_plain">Votre abonnement se renouvelle automatiquement chaque %1$s à %2$s, débité sur votre compte Google Play, jusqu\'à son annulation.</string>
+    <string name="ps_terms_cancel">Annulez à tout moment dans Google Play : Menu > Paiements et abonnements > Abonnements > SmartManager Installments. L\'annulation arrête le prochain renouvellement ; vous gardez l\'accès jusqu\'à la fin de la période déjà payée.</string>
+    <string name="ps_period_week">semaine</string>
+    <string name="ps_period_month">mois</string>
+    <string name="ps_period_year">an</string>
+    <string name="ps_period_n_months">%1$d mois</string>
+    <string name="ps_period_n_days">%1$d jours</string>
+    <string name="ps_start_trial">Démarrer l\'essai gratuit</string>
+    <string name="ps_subscribe">S\'abonner</string>
+    <string name="ps_restore">Restaurer les achats</string>
+    <string name="ps_manage">Gérer l\'abonnement</string>
+    <string name="ps_readonly">Consulter mes données (lecture seule)</string>
+    <string name="ps_readonly_hint">Vos données ne sont jamais supprimées. En lecture seule, vous pouvez les consulter et les exporter, mais pas ajouter ni modifier.</string>
+    <string name="ps_offers_unavailable">Les détails de l\'abonnement n\'ont pas pu être chargés depuis Google Play. Vérifiez votre connexion et réessayez.</string>
+    <string name="ps_retry">Réessayer</string>
+    <string name="ps_dismiss">OK</string>
+    <string name="ps_status_trial">Essai gratuit en cours</string>
+    <string name="ps_status_active">Abonnement actif</string>
+    <string name="ps_status_canceled">Annulé - accès jusqu\'au %1$s</string>
+    <string name="ps_status_grace">Problème de paiement - corrigez votre moyen de paiement dans Google Play pour garder l\'accès</string>
+    <string name="ps_status_hold">Compte suspendu - mettez à jour votre moyen de paiement dans Google Play pour débloquer l\'app</string>
+    <string name="ps_status_pending">Paiement en attente - l\'app se débloque quand Google Play confirme le paiement</string>
+    <string name="ps_status_paused">Abonnement en pause</string>
+    <string name="ps_status_expired">Abonnement expiré</string>
+    <string name="ps_status_none">Aucun abonnement actif</string>
+    <string name="ps_trial_ends">Fin de l\'essai</string>
+    <string name="ps_renews">Renouvellement le</string>
+    <string name="ps_access_until">Accès jusqu\'au</string>
+    <string name="ps_last_checked">Dernière vérification</string>
+    <string name="ps_msg_pending">Votre paiement est en attente. L\'app se débloque quand Google Play le confirme.</string>
+    <string name="ps_msg_canceled">Achat annulé.</string>
+    <string name="ps_msg_failed">L\'achat n\'a pas pu aboutir. Veuillez réessayer.</string>
+    <string name="ps_msg_restored">Abonnement restauré.</string>
+    <string name="ps_msg_nothing">Aucun abonnement trouvé pour ce compte Google.</string>
+    <string name="ps_msg_unavailable">Google Play n\'est pas disponible pour le moment. Votre accès est conservé pendant que nous réessayons.</string>
+    <string name="ps_banner_trial">Essai gratuit jusqu\'au %1$s. Gérez-le dans Réglages > Abonnement.</string>
+    <string name="ps_banner_grace">Problème de paiement : corrigez votre moyen de paiement dans Google Play pour garder l\'accès.</string>
+    <string name="ps_banner_canceled">Abonnement annulé - accès jusqu\'au %1$s.</string>
+    <string name="ps_banner_readonly">Lecture seule : abonnez-vous pour ajouter ou modifier des enregistrements.</string>
+</resources>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Play edition strings (subscription). Prices come from Google Play, never from here. -->
+<resources>
+    <string name="ps_settings_title">Subscription</string>
+    <string name="ps_locked_title">Subscribe to SmartManager Installments</string>
+    <string name="ps_trial_headline">Try free for %1$d days</string>
+    <string name="ps_then_price">then %1$s per %2$s</string>
+    <string name="ps_price_line">%1$s per %2$s</string>
+    <string name="ps_terms_trial">You will not be charged during the %1$d-day free trial. When it ends, your subscription starts automatically at %2$s per %3$s, charged to your Google Play account, unless you cancel before the trial ends.</string>
+    <string name="ps_terms_plain">Your subscription renews automatically every %1$s at %2$s, charged to your Google Play account, until you cancel.</string>
+    <string name="ps_terms_cancel">Cancel any time in Google Play: Menu > Payments and subscriptions > Subscriptions > SmartManager Installments. Cancelling stops the next renewal; you keep access until the end of the period you already paid for.</string>
+    <string name="ps_period_week">week</string>
+    <string name="ps_period_month">month</string>
+    <string name="ps_period_year">year</string>
+    <string name="ps_period_n_months">%1$d months</string>
+    <string name="ps_period_n_days">%1$d days</string>
+    <string name="ps_start_trial">Start free trial</string>
+    <string name="ps_subscribe">Subscribe</string>
+    <string name="ps_restore">Restore purchases</string>
+    <string name="ps_manage">Manage subscription</string>
+    <string name="ps_readonly">View my data (read-only)</string>
+    <string name="ps_readonly_hint">Your data is never deleted. In read-only mode you can view and export it, but not add or change records.</string>
+    <string name="ps_offers_unavailable">Subscription details could not be loaded from Google Play. Check your connection and try again.</string>
+    <string name="ps_retry">Try again</string>
+    <string name="ps_dismiss">OK</string>
+    <string name="ps_status_trial">Free trial active</string>
+    <string name="ps_status_active">Subscription active</string>
+    <string name="ps_status_canceled">Cancelled - access until %1$s</string>
+    <string name="ps_status_grace">Payment problem - fix your payment method in Google Play to keep access</string>
+    <string name="ps_status_hold">Account on hold - update your payment method in Google Play to unlock the app</string>
+    <string name="ps_status_pending">Payment pending - the app unlocks when Google Play confirms your payment</string>
+    <string name="ps_status_paused">Subscription paused</string>
+    <string name="ps_status_expired">Subscription expired</string>
+    <string name="ps_status_none">No active subscription</string>
+    <string name="ps_trial_ends">Trial ends</string>
+    <string name="ps_renews">Renews on</string>
+    <string name="ps_access_until">Access until</string>
+    <string name="ps_last_checked">Last checked</string>
+    <string name="ps_msg_pending">Your payment is pending. The app unlocks when Google Play confirms it.</string>
+    <string name="ps_msg_canceled">Purchase cancelled.</string>
+    <string name="ps_msg_failed">The purchase could not be completed. Please try again.</string>
+    <string name="ps_msg_restored">Subscription restored.</string>
+    <string name="ps_msg_nothing">No subscription found for this Google account.</string>
+    <string name="ps_msg_unavailable">Google Play is not available right now. Your access is kept while we retry.</string>
+    <string name="ps_banner_trial">Free trial until %1$s. Manage it in Settings > Subscription.</string>
+    <string name="ps_banner_grace">Payment problem: fix your payment method in Google Play to keep access.</string>
+    <string name="ps_banner_canceled">Subscription cancelled - access until %1$s.</string>
+    <string name="ps_banner_readonly">Read-only mode: subscribe to add or change records.</string>
+</resources>
