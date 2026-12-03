@@ -153,7 +153,8 @@ jobs:
           exec > >(tee -a "$RUNNER_TEMP/gradle.log") 2>&1
           AAB=app/build/outputs/bundle/release/app-release.aab
           node license-manager/tools/sign-apk.js --in "$AAB" --out release-signed-test.aab --throwaway
-          jarsigner -verify -strict release-signed-test.aab | tee jar.txt; grep -q "jar verified" jar.txt
+          jarsigner -verify -strict release-signed-test.aab > jar.txt 2>&1 || true   # exit code is non-zero for a self-signed upload key; the text is what matters
+          cat jar.txt; grep -q "jar verified" jar.txt && ! grep -q "not signed in JarInputStream" jar.txt
           curl -fsSL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
           java -jar bundletool.jar validate --bundle=release-signed-test.aab
           java -jar bundletool.jar dump manifest --bundle=release-signed-test.aab | grep -E "package=|versionCode|versionName|targetSdkVersion|minSdkVersion|debuggable|uses-permission" || true
