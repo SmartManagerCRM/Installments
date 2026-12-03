@@ -150,6 +150,7 @@ jobs:
           "$BT/aapt2" dump badging release-signed-test.apk | grep -E "^(package|sdkVersion|targetSdkVersion|application-debuggable)" || true
       - name: Sign the release smoke bundle (.aab) with the License Manager signer; verify with jarsigner and bundletool
         run: |
+          exec > >(tee -a "$RUNNER_TEMP/gradle.log") 2>&1
           AAB=app/build/outputs/bundle/release/app-release.aab
           node license-manager/tools/sign-apk.js --in "$AAB" --out release-signed-test.aab --throwaway
           jarsigner -verify -strict release-signed-test.aab | tee jar.txt; grep -q "jar verified" jar.txt
