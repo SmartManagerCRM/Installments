@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entitlement key generator</title>
+<style>body{font:16px system-ui,sans-serif;max-width:760px;margin:30px auto;padding:0 16px;color:#0b2a5b}textarea{width:100%;font:13px monospace;min-height:90px}
+button{background:#1e6feb;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:16px;cursor:pointer}.warn{background:#fff1de;border-radius:10px;padding:10px 14px}</style></head><body>
+<h1>Entitlement key generator</h1>
+<p>Creates the key pair that lets the app trust your purchase-verification backend. <b>Works offline, nothing is uploaded.</b></p>
+<p class="warn"><b>PRIVATE key:</b> paste it only into the Cloudflare Worker secret <code>ENTITLEMENT_SIGNING_KEY</code>, keep one offline backup, never email it or put it on GitHub.
+The <b>PUBLIC key</b> is safe to share: it goes into the app (<code>app/src/play/res/raw/entitlement_public_key.pem</code>).</p>
+<p><button id="go">Generate key pair</button></p>
+<h3>PRIVATE key (base64, for ENTITLEMENT_SIGNING_KEY)</h3><textarea id="priv" readonly></textarea>
+<h3>PUBLIC key (PEM, for the app)</h3><textarea id="pub" readonly></textarea>
+<script>
+document.getElementById('go').onclick = async () => {
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  document.getElementById('priv').value = b64(await crypto.subtle.exportKey('pkcs8', k.privateKey));
+  const spki = b64(await crypto.subtle.exportKey('spki', k.publicKey));
+  document.getElementById('pub').value = '-----BEGIN PUBLIC KEY-----\n' + spki.match(/.{1,64}/g).join('\n') + '\n-----END PUBLIC KEY-----\n';
+};
+</script></body></html>

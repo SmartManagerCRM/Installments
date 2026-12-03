@@ -1,0 +1,9 @@
+{
+  "name": "smartmanager-play-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Purchase verification backend for the SmartManager Google Play edition (Cloudflare Worker, no dependencies)",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=18" }
+}
