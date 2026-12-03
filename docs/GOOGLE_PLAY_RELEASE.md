@@ -1,5 +1,7 @@
 # Publishing on Google Play (Android App Bundle)
 
+> **The Google Play bundle is now the SUBSCRIPTION edition** (free trial + Google Play Billing, no activation codes): see `docs/PLAY_SUBSCRIPTION_EDITION.md`. The older bundle that contained the offline license system is no longer built; do not upload it to Play.
+
 ## State of the project (checked in CI, commit with this file)
 | Item | Value |
 |---|---|
@@ -20,7 +22,7 @@ a bundle comes from you. Create it **once**, in the License Manager (`license-ma
 1. Type a passphrase (10+ characters) -> **Create my upload key (once)**. A `smartmanager-play-upload-key.smiupl` file downloads.
 2. Keep **two copies offline** (USB stick + another place) and remember the passphrase. Never email it, never put it on GitHub.
    If you lose it, Google can reset the upload key through a support request (takes days) - the app itself is not lost.
-3. Each release: choose the **unsigned `.aab`** (from CI: `SmartManagerInstallments-play-UNSIGNED.aab` on the `ci-artifacts` branch) -> **Sign the bundle** -> upload the signed file.
+3. Each release: choose the **unsigned `.aab`** (from CI: `SmartManagerInstallments-play-subscription-UNSIGNED.aab` on the `ci-artifacts` branch) -> **Sign the bundle** -> upload the signed file.
 
 This signer was verified against the JDK's own `jarsigner` and `bundletool validate` (see `license-manager/tests`). The page works offline; nothing is uploaded.
 
@@ -36,7 +38,7 @@ keytool -genkeypair -v -storetype PKCS12 -keystore ~/smartmanager-upload.p12 -al
 On a build machine use the `SMI_*` environment variables instead of the file. Back the keystore up in two offline places.
 
 ## 2. Getting the bundle
-* **From CI (no tools needed):** `https://github.com/SmartManagerCRM/Installments/raw/ci-artifacts/SmartManagerInstallments-play-UNSIGNED.aab` (built from the latest commit with package name `com.smartmanager.installments.app`; uses the production license key in `app/src/main/res/raw/license_public_key.pem`). Sign it as in step 1.
+* **From CI (no tools needed):** `https://github.com/SmartManagerCRM/Installments/raw/ci-artifacts/SmartManagerInstallments-play-subscription-UNSIGNED.aab` (built from the latest commit with package name `com.smartmanager.installments.app`; uses the production license key in `app/src/main/res/raw/license_public_key.pem`). Sign it as in step 1.
 * **Locally:** `./gradlew :app:bundleRelease -PappId=com.smartmanager.installments.app` (needs JDK 17 + Android SDK 36). Path: `app/build/outputs/bundle/release/app-release.aab`.
 
 ## 3. Play Console checklist (things only you can do)
