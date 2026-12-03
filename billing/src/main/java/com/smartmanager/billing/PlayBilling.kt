@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /** What came back from the native Google Play purchase screen. */
@@ -56,14 +57,17 @@ class PlayBilling(context: Context) {
     private val connectLock = Mutex()
     private val detailsCache = HashMap<String, ProductDetails>()
 
+    /** Connects to the Play Store app. Gives up after 15 s (no Play Store on the device, airplane mode ...) instead of hanging. */
     private suspend fun connected(): Boolean = connectLock.withLock {
         if (client.isReady) return true
-        suspendCancellableCoroutine { cont ->
-            client.startConnection(object : BillingClientStateListener {
-                override fun onBillingSetupFinished(result: BillingResult) { resumeOnce(cont, result.responseCode == BillingClient.BillingResponseCode.OK) }
-                override fun onBillingServiceDisconnected() { /* reconnected lazily by the next call */ }
-            })
-        }
+        withTimeoutOrNull(15_000) {
+            suspendCancellableCoroutine<Boolean> { cont ->
+                client.startConnection(object : BillingClientStateListener {
+                    override fun onBillingSetupFinished(result: BillingResult) { resumeOnce(cont, result.responseCode == BillingClient.BillingResponseCode.OK) }
+                    override fun onBillingServiceDisconnected() { resumeOnce(cont, false) }
+                })
+            }
+        } ?: false
     }
     private fun <T> resumeOnce(cont: CancellableContinuation<T>, value: T) { if (cont.isActive) cont.resume(value) }
 

@@ -204,4 +204,5 @@ val verifyProductionKey by tasks.registering {
         if (body == test) throw GradleException("Release build blocked: the TEST public key must not be used for release builds.")
     }
 }
-tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyProductionKey) }
+// The production LICENSE key only matters for the direct (offline license) edition; the Play edition does not use licenses at all.
+if (!playEdition) tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(verifyProductionKey) }

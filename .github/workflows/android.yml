@@ -38,6 +38,17 @@ jobs:
       - run: node --test tests/*.test.js
         working-directory: license-manager
 
+  play-backend:
+    name: Play purchase-verification backend tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm test
+        working-directory: play-backend
+
   android:
     name: Core tests, app unit tests, debug APK
     runs-on: ubuntu-latest
@@ -59,6 +70,9 @@ jobs:
       - name: App unit tests (Robolectric, in-memory Room)
         timeout-minutes: 20
         run: ./gradlew :app:testDebugUnitTest --stacktrace
+      - name: Play edition unit tests (subscription screens; -Pedition=play)
+        timeout-minutes: 20
+        run: ./gradlew :app:testDebugUnitTest -Pedition=play --tests 'com.smartmanager.installments.play.*' --stacktrace
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
       - name: Inspect APK (signature, alignment, manifest)
@@ -82,8 +96,9 @@ jobs:
           ./gradlew :app:assembleRelease --stacktrace
           mkdir -p customer && cp app/build/outputs/apk/release/*.apk customer/SmartManagerInstallments-customer-UNSIGNED.apk
           # Google Play bundle: its own package name (see docs/GOOGLE_PLAY_RELEASE.md)
-          ./gradlew :app:bundleRelease -PappId=com.smartmanager.installments.app --stacktrace
-          cp app/build/outputs/bundle/release/app-release.aab customer/SmartManagerInstallments-play-UNSIGNED.aab
+          # Google Play SUBSCRIPTION edition bundle: its own package name, no offline licenses (see docs/PLAY_SUBSCRIPTION_EDITION.md)
+          ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace
+          cp app/build/outputs/bundle/release/app-release.aab customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab
           echo "built customer build with key $(sha256sum $KEY | cut -c1-16)"
       - name: Publish build outputs to the ci-artifacts branch
         if: github.event_name == 'push'
@@ -92,7 +107,7 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk /tmp/out/SmartManagerInstallments-debug.apk
           cp -r app/build/screenshots/. /tmp/out/screenshots/ 2>/dev/null || true
           cp app/build/APK_CHECK.txt /tmp/out/APK_CHECK.txt 2>/dev/null || true
-          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk customer/SmartManagerInstallments-play-UNSIGNED.aab /tmp/out/ 2>/dev/null || true
+          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab /tmp/out/ 2>/dev/null || true
           cp -r app/schemas/. /tmp/out/schemas/ 2>/dev/null || true
           python3 - <<'PY' > /tmp/out/TEST_SUMMARY.txt
           import glob, re
@@ -118,7 +133,7 @@ jobs:
           ./gradlew :app:assembleRelease --stacktrace
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/release-unsigned.apk"
-          ./gradlew :app:bundleRelease -PappId=com.smartmanager.installments.app --stacktrace
+          ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace
           echo "== permissions =="; "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" || true
           if "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" | grep -q INTERNET; then echo "INTERNET permission found!"; exit 1; fi
           echo "== key-like files inside the APK =="; unzip -l "$APK" | grep -i -E "pem|\.key|keystore" || true

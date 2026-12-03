@@ -148,7 +148,8 @@ class SubscriptionManager(
     /** Loads the price / trial that Google Play shows this customer (eligibility for the free trial is decided by Google). */
     suspend fun loadOffers() {
         val r = billing.queryOffers(config.productId)
-        _state.update { it.copy(offer = OfferSelector.choose(r.value), offersLoaded = r.ok) }
+        // offersLoaded = the attempt finished; a null offer then means Google Play could not list the product (shown with a Retry button)
+        _state.update { it.copy(offer = OfferSelector.choose(r.value), offersLoaded = true) }
     }
 
     /** Opens the native Google Play purchase sheet. The result is handled in [onPurchaseEvent]. */

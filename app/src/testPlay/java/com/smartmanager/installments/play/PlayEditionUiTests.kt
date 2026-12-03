@@ -8,7 +8,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import com.github.takahirom.roborazzi.captureRoboImage
 import com.smartmanager.billing.SubscriptionMessage
 import com.smartmanager.billing.SubscriptionUiState
 import com.smartmanager.installments.R
@@ -45,6 +47,8 @@ abstract class PlayUiBase {
         rule.waitForIdle()
     }
     protected fun str(id: Int, vararg a: Any) = rule.activity.getString(id, *a)
+    /** Best-effort screenshot for visual review (never fails a test). */
+    protected fun shot(name: String) { runCatching { rule.onRoot().captureRoboImage("build/screenshots/$name.png") } }
 }
 
 @Config(sdk = [34], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
@@ -59,6 +63,7 @@ class PlayLockedScreenEnglishTests : PlayUiBase() {
         rule.onNodeWithText(str(R.string.ps_restore)).performScrollTo().assertExists()
         rule.onNodeWithText(str(R.string.ps_manage)).performScrollTo().assertExists()
         rule.onNodeWithText(str(R.string.ps_readonly)).performScrollTo().assertExists()
+        shot("play-locked-trial-en")
     }
 
     @Test fun returningCustomerSeesPlainPriceWithoutTrial() {
@@ -119,6 +124,7 @@ class PlayLockedScreenArabicTests : PlayUiBase() {
         rule.onNodeWithText(str(R.string.ps_locked_title)).assertExists()
         rule.onNodeWithText(str(R.string.ps_start_trial)).performScrollTo().assertIsEnabled()
         rule.onNodeWithText(str(R.string.ps_restore)).performScrollTo().assertExists()
+        shot("play-locked-trial-ar")
     }
 }
 
@@ -128,5 +134,6 @@ class PlayLockedScreenFrenchTests : PlayUiBase() {
         show("fr") { LockedScreen(SubscriptionUiState(ready = true, access = noAccess, offer = trialOffer, offersLoaded = true), noopActions()) }
         rule.onNodeWithText(str(R.string.ps_trial_headline, 7)).assertExists()
         rule.onNodeWithText(str(R.string.ps_terms_cancel)).assertExists()
+        shot("play-locked-trial-fr")
     }
 }
