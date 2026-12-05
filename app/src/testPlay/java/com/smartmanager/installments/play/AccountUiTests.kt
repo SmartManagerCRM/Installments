@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.smartmanager.accounts.AccountNotice
 import com.smartmanager.accounts.AccountUiState
@@ -40,23 +39,23 @@ class AccountSectionEnglishTests : PlayUiBase() {
         var got: Pair<String, String>? = null
         show { AccountSection(AccountUiState(), true, actions(onLogin = { e, p -> got = e to p })) }
         rule.onNodeWithText(str(R.string.pa_btn_signin)).assertIsNotEnabled()
-        rule.onNodeWithText(str(R.string.pa_email)).performScrollTo().performTextInput("ali@example.com")
-        rule.onNodeWithText(str(R.string.pa_password)).performScrollTo().performTextInput("correct horse battery")
-        rule.onNodeWithText(str(R.string.pa_btn_signin)).performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithText(str(R.string.pa_email)).performTextInput("ali@example.com")
+        rule.onNodeWithText(str(R.string.pa_password)).performTextInput("correct horse battery")
+        rule.onNodeWithText(str(R.string.pa_btn_signin)).assertIsEnabled().performClick()
         assertEquals("ali@example.com" to "correct horse battery", got)
     }
 
     @Test fun createAccountAndForgotPasswordUseTheirOwnButtons() {
         var created: Pair<String, String>? = null; var forgot: String? = null
         show { AccountSection(AccountUiState(), true, actions(onRegister = { e, p -> created = e to p }, onForgot = { forgot = it })) }
-        rule.onNodeWithText(str(R.string.pa_mode_create)).performScrollTo().performClick()
-        rule.onNodeWithText(str(R.string.pa_email)).performScrollTo().performTextInput("new@example.com")
-        rule.onNodeWithText(str(R.string.pa_password)).performScrollTo().performTextInput("another long password")
-        rule.onNodeWithText(str(R.string.pa_btn_create)).performScrollTo().performClick()
+        rule.onNodeWithText(str(R.string.pa_mode_create)).performClick()
+        rule.onNodeWithText(str(R.string.pa_email)).performTextInput("new@example.com")
+        rule.onNodeWithText(str(R.string.pa_password)).performTextInput("another long password")
+        rule.onNodeWithText(str(R.string.pa_btn_create)).performClick()
         assertEquals("new@example.com" to "another long password", created)
-        rule.onNodeWithText(str(R.string.pa_mode_forgot)).performScrollTo().performClick()
+        rule.onNodeWithText(str(R.string.pa_mode_forgot)).performClick()
         rule.onNodeWithText(str(R.string.pa_password)).assertDoesNotExist()
-        rule.onNodeWithText(str(R.string.pa_btn_send_code)).performScrollTo().performClick()
+        rule.onNodeWithText(str(R.string.pa_btn_send_code)).performClick()
         assertEquals("new@example.com", forgot)
     }
 
@@ -66,8 +65,8 @@ class AccountSectionEnglishTests : PlayUiBase() {
         rule.onNodeWithText(str(R.string.pa_code_sent, "ali@example.com")).assertExists()
         rule.onNodeWithText(str(R.string.pa_note_verification_sent)).assertExists()
         rule.onNodeWithText(str(R.string.pa_btn_verify)).assertIsNotEnabled()
-        rule.onNodeWithText(str(R.string.pa_code)).performScrollTo().performTextInput("12a3456")
-        rule.onNodeWithText(str(R.string.pa_btn_verify)).performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithText(str(R.string.pa_code)).performTextInput("12a3456")
+        rule.onNodeWithText(str(R.string.pa_btn_verify)).assertIsEnabled().performClick()
         assertEquals("123456", code)
     }
 
@@ -75,9 +74,9 @@ class AccountSectionEnglishTests : PlayUiBase() {
         var reset: Pair<String, String>? = null
         show { AccountSection(AccountUiState(resetFor = "ali@example.com"), true, actions(onReset = { c, p -> reset = c to p })) }
         rule.onNodeWithText(str(R.string.pa_btn_change_password)).assertIsNotEnabled()
-        rule.onNodeWithText(str(R.string.pa_code)).performScrollTo().performTextInput("654321")
-        rule.onNodeWithText(str(R.string.pa_password_new)).performScrollTo().performTextInput("a brand new password")
-        rule.onNodeWithText(str(R.string.pa_btn_change_password)).performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithText(str(R.string.pa_code)).performTextInput("654321")
+        rule.onNodeWithText(str(R.string.pa_password_new)).performTextInput("a brand new password")
+        rule.onNodeWithText(str(R.string.pa_btn_change_password)).assertIsEnabled().performClick()
         assertEquals("654321" to "a brand new password", reset)
     }
 
@@ -97,11 +96,11 @@ class AccountSectionEnglishTests : PlayUiBase() {
         rule.onNodeWithText("ali@example.com").assertExists()
         rule.onNodeWithText(str(R.string.pa_provider_email)).assertExists()
         rule.onNodeWithText(str(R.string.pa_linked_hint)).assertExists()
-        rule.onNodeWithText(str(R.string.pa_sign_out)).performScrollTo().performClick(); assertEquals(1, out)
-        rule.onNodeWithText(str(R.string.pa_delete)).performScrollTo().performClick()
+        rule.onNodeWithText(str(R.string.pa_sign_out)).performClick(); assertEquals(1, out)
+        rule.onNodeWithText(str(R.string.pa_delete)).performClick()
         rule.onNodeWithText(str(R.string.pa_delete_text)).assertExists()
         rule.onNodeWithText(str(R.string.pa_cancel)).performClick(); assertEquals(0, deleted)
-        rule.onNodeWithText(str(R.string.pa_delete)).performScrollTo().performClick()
+        rule.onNodeWithText(str(R.string.pa_delete)).performClick()
         rule.onNodeWithText(str(R.string.pa_delete_confirm)).performClick(); assertEquals(1, deleted)
     }
 
