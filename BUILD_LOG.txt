@@ -1,0 +1,127 @@
+commit: 2e8d5f23bdb0e8da11009d2a1b2ec397a48077a9
+
+== compile errors / failures ==
+
+== failed tests ==
+
+== tail ==
+		File: res/layout-v21/notification_action.xml
+		File: res/layout-v21/notification_action_tombstone.xml
+		File: res/layout-v21/notification_template_custom_big.xml
+		File: res/layout-v21/notification_template_icon_group.xml
+		File: res/layout-v26/abc_screen_toolbar.xml
+		File: res/layout-watch-v20/abc_alert_dialog_button_bar_material.xml
+		File: res/layout-watch-v20/abc_alert_dialog_title_material.xml
+		File: res/layout/abc_action_bar_title_item.xml
+		File: res/layout/abc_action_menu_item_layout.xml
+		File: res/layout/abc_action_menu_layout.xml
+		File: res/layout/abc_action_mode_bar.xml
+		File: res/layout/abc_action_mode_close_item_material.xml
+		File: res/layout/abc_alert_dialog_button_bar_material.xml
+		File: res/layout/abc_alert_dialog_material.xml
+		File: res/layout/abc_alert_dialog_title_material.xml
+		File: res/layout/abc_cascading_menu_item_layout.xml
+		File: res/layout/abc_dialog_title_material.xml
+		File: res/layout/abc_expanded_menu_layout.xml
+		File: res/layout/abc_list_menu_item_checkbox.xml
+		File: res/layout/abc_list_menu_item_icon.xml
+		File: res/layout/abc_list_menu_item_layout.xml
+		File: res/layout/abc_list_menu_item_radio.xml
+		File: res/layout/abc_popup_menu_header_item_layout.xml
+		File: res/layout/abc_popup_menu_item_layout.xml
+		File: res/layout/abc_screen_content_include.xml
+		File: res/layout/abc_screen_simple.xml
+		File: res/layout/abc_screen_simple_overlay_action_mode.xml
+		File: res/layout/abc_search_dropdown_item_icons_2line.xml
+		File: res/layout/abc_search_view.xml
+		File: res/layout/abc_select_dialog_material.xml
+		File: res/layout/ime_base_split_test_activity.xml
+		File: res/layout/ime_secondary_split_test_activity.xml
+		File: res/layout/notification_template_part_chronometer.xml
+		File: res/layout/notification_template_part_time.xml
+		File: res/layout/select_dialog_item_material.xml
+		File: res/layout/select_dialog_multichoice_material.xml
+		File: res/layout/select_dialog_singlechoice_material.xml
+		File: res/layout/support_simple_spinner_dropdown_item.xml
+		File: res/mipmap-anydpi-v26/ic_launcher.xml
+		File: res/mipmap-anydpi-v26/ic_launcher_round.xml
+		File: res/raw/entitlement_public_key.pem
+		File: res/raw/license_public_key.pem
+		File: res/xml/data_extraction_rules.xml
+		File: res/xml/file_paths.xml
+		File: res/xml/locales_config.xml
+		File: root/META-INF/com/android/build/gradle/app-metadata.properties
+		File: root/META-INF/version-control-info.textproto
+		File: lib/arm64-v8a/libandroidx.graphics.path.so
+		File: lib/arm64-v8a/libdatastore_shared_counter.so
+		File: lib/armeabi-v7a/libandroidx.graphics.path.so
+		File: lib/armeabi-v7a/libdatastore_shared_counter.so
+		File: lib/x86/libandroidx.graphics.path.so
+		File: lib/x86/libdatastore_shared_counter.so
+		File: lib/x86_64/libandroidx.graphics.path.so
+		File: lib/x86_64/libdatastore_shared_counter.so
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="36" android:compileSdkVersionCodename="16" android:versionCode="158" android:versionName="1.0.0" package="com.smartmanager.installments.app" platformBuildVersionCode="36" platformBuildVersionName="16">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
+  <uses-permission android:name="com.android.vending.BILLING"/>
+  <uses-permission android:name="com.smartmanager.installments.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+    10096  1970-01-01 00:00   base/lib/arm64-v8a/libandroidx.graphics.path.so
+     7112  1970-01-01 00:00   base/lib/arm64-v8a/libdatastore_shared_counter.so
+     7252  1970-01-01 00:00   base/lib/armeabi-v7a/libandroidx.graphics.path.so
+     4416  1970-01-01 00:00   base/lib/armeabi-v7a/libdatastore_shared_counter.so
+     9284  1970-01-01 00:00   base/lib/x86/libandroidx.graphics.path.so
+
+The Kotlin Gradle plugin was loaded multiple times in different subprojects, which is not supported and may break the build. 
+This might happen in subprojects that apply the Kotlin plugins with the Gradle 'plugins { ... }' DSL if they specify explicit versions, even if the versions are equal.
+Please add the Kotlin plugin to the common parent project or the root project, then remove the versions in the subprojects.
+If the parent project does not need the plugin, add 'apply false' to the plugin line.
+See: https://docs.gradle.org/current/userguide/plugins.html#sec:subprojects_plugins_dsl
+The Kotlin plugin was loaded in the following projects: ':accounts', ':app', ':core'
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugBuildConfig UP-TO-DATE
+> Task :core:compileKotlin UP-TO-DATE
+> Task :core:compileJava NO-SOURCE
+> Task :core:processResources NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestResValues FROM-CACHE
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:mergeDebugResources
+> Task :app:processDebugResources
+> Task :app:kspDebugKotlin UP-TO-DATE
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :app:compileDebugJavaWithJavac UP-TO-DATE
+> Task :app:generateDebugLintReportModel
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:lintAnalyzeDebug
+
+> Task :app:lintReportDebug
+Wrote HTML report to file:///home/runner/work/Installments/Installments/app/build/reports/lint-results-debug.html
+
+> Task :app:lintDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_12-1796474866964.json
+
+BUILD SUCCESSFUL in 28s
+31 actionable tasks: 15 executed, 1 from cache, 15 up-to-date
