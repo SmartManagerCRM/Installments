@@ -128,7 +128,7 @@ private fun whyLocked(s: SubscriptionUiState): String? = when (s.access.reason) 
 
 /** Shown whenever there is no active subscription. Data is never deleted: "View my data" opens the app read-only. */
 @Composable
-fun LockedScreen(s: SubscriptionUiState, a: SubscriptionActions) {
+fun LockedScreen(s: SubscriptionUiState, a: SubscriptionActions, onAccount: (() -> Unit)? = null) {
     Surface(Modifier.fillMaxSize(), color = Brand.Background) {
         ContentColumn(Modifier.safeDrawingPadding()) {
             Spacer(Modifier.height(8.dp))
@@ -147,6 +147,7 @@ fun LockedScreen(s: SubscriptionUiState, a: SubscriptionActions) {
                 onClick = a.onSubscribe, enabled = offer != null && !s.busy, orange = true,
             )
             SecondaryButton(stringResource(R.string.ps_restore), a.onRestore, enabled = !s.busy)
+            onAccount?.let { SecondaryButton(stringResource(R.string.pa_signin_restore), it) } // optional account: restore the subscription on this phone
             SecondaryButton(stringResource(R.string.ps_manage), a.onManage)
             SecondaryButton(stringResource(R.string.ps_readonly), a.onReadOnly)
             Text(stringResource(R.string.ps_readonly_hint), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
@@ -188,7 +189,7 @@ private fun statusLine(s: SubscriptionUiState): String {
 
 /** Settings -> Subscription: status, renewal / end date, Manage subscription (Google Play), Restore purchases. */
 @Composable
-fun SubscriptionSettings(manager: SubscriptionManager, onManage: () -> Unit) {
+fun SubscriptionSettings(manager: SubscriptionManager, onManage: () -> Unit, extra: @Composable () -> Unit = {}) {
     val s by manager.state.collectAsStateWithLifecycle()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     ContentColumn {
@@ -212,6 +213,7 @@ fun SubscriptionSettings(manager: SubscriptionManager, onManage: () -> Unit) {
         SecondaryButton(stringResource(R.string.ps_manage), onManage)
         SecondaryButton(stringResource(R.string.ps_restore), { scope.launchRestore(manager) }, enabled = !s.busy)
         Text(stringResource(R.string.ps_terms_cancel), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+        extra()
     }
 }
 

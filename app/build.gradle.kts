@@ -44,6 +44,7 @@ android {
         // Play edition settings (empty in the direct edition). Subscription id, verification backend and the Play public key come from the build.
         buildConfigField("String", "PLAY_PRODUCT_ID", quoted(buildValue("playProductId", "SMI_PLAY_PRODUCT_ID").ifEmpty { "smartmanager_pro" }))
         buildConfigField("String", "PLAY_BACKEND_URL", quoted(buildValue("playBackendUrl", "SMI_PLAY_BACKEND_URL")))
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(buildValue("googleWebClientId", "SMI_GOOGLE_WEB_CLIENT_ID")))
         buildConfigField("String", "PLAY_LICENSE_KEY", quoted(buildValue("playLicenseKey", "SMI_PLAY_LICENSE_KEY")))
     }
 
@@ -145,7 +146,10 @@ ksp {
 
 dependencies {
     implementation(project(":core"))
-    if (playEdition) implementation(project(":billing")) // Google Play Billing + entitlement (adds the INTERNET permission for the verification backend)
+    if (playEdition) {
+        implementation(project(":billing"))  // Google Play Billing + entitlement (adds the INTERNET permission for the verification backend)
+        implementation(project(":accounts")) // optional Google sign-in + SmartManager accounts
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.compose)

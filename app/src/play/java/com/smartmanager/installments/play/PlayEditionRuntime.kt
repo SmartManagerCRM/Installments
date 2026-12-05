@@ -17,7 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smartmanager.accounts.AccountManager
+import com.smartmanager.accounts.GoogleSignIn
+import com.smartmanager.billing.KeystoreSecureStore
 import com.smartmanager.billing.SubscriptionConfig
+import com.smartmanager.installments.core.accounts.AccountApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import com.smartmanager.billing.SubscriptionManager
 import com.smartmanager.installments.BuildConfig
 import com.smartmanager.installments.EditionRuntime
@@ -39,6 +45,15 @@ import kotlinx.coroutines.launch
 class PlayEditionRuntime(private val context: Context) : EditionRuntime {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    private val secure = KeystoreSecureStore(context)
+    private val entitlementKeys = loadEntitlementKeys(context)
+
+    /** Optional SmartManager account (Google sign-in or e-mail). Needs the backend; without it the account UI is hidden. */
+    val accounts = AccountManager(
+        AccountApi(BuildConfig.PLAY_BACKEND_URL, AccountManager.deviceId(secure), context.packageName, setOf(BuildConfig.PLAY_PRODUCT_ID), entitlementKeys),
+        GoogleSignIn(BuildConfig.GOOGLE_WEB_CLIENT_ID), secure,
+    )
+
     val manager = SubscriptionManager(
         context,
         SubscriptionConfig(
@@ -46,9 +61,15 @@ class PlayEditionRuntime(private val context: Context) : EditionRuntime {
             productId = BuildConfig.PLAY_PRODUCT_ID,
             backendUrl = BuildConfig.PLAY_BACKEND_URL.ifBlank { null },
             playPublicKeyBase64 = BuildConfig.PLAY_LICENSE_KEY.ifBlank { null },
-            entitlementKeys = loadEntitlementKeys(context),
+            entitlementKeys = entitlementKeys,
         ),
+        store = secure, account = accounts,
     )
+
+    init {
+        // Signing in or out changes which subscription applies: re-check right away.
+        scope.launch { accounts.state.map { it.account?.id }.distinctUntilChanged().drop(1).collect { manager.refresh() } }
+    }
 
     override val writesAllowed: StateFlow<Boolean> = manager.state.map { it.access.granted }.stateIn(scope, SharingStarted.Eagerly, false)
     override val writeGuard = WriteGuard { if (!writesAllowed.value) throw LedgerException(LedgerError.LICENSE_READ_ONLY) }
@@ -57,11 +78,30 @@ class PlayEditionRuntime(private val context: Context) : EditionRuntime {
 
     @Composable override fun settingsTitle(): String = stringResource(R.string.ps_settings_title)
 
-    @Composable override fun SettingsSection() = SubscriptionSettings(manager, ::openManage)
+    @Composable override fun SettingsSection() {
+        SubscriptionSettings(manager, ::openManage) { if (accounts.available) AccountPanel() }
+    }
+
+    @Composable private fun AccountPanel() {
+        val st by accounts.state.collectAsStateWithLifecycle()
+        val activity = LocalContext.current.findActivity()
+        AccountSection(st, accounts.googleEnabled, AccountActions(
+            onGoogle = { activity?.let { act -> scope.launch { accounts.signInWithGoogle(act) } } },
+            onRegister = { e, p -> scope.launch { accounts.register(e, p) } },
+            onLogin = { e, p -> scope.launch { accounts.login(e, p) } },
+            onVerify = { c -> scope.launch { accounts.verifyEmail(c) } },
+            onForgot = { e -> scope.launch { accounts.forgotPassword(e) } },
+            onReset = { c, p -> scope.launch { accounts.resetPassword(c, p) } },
+            onSignOut = { scope.launch { accounts.signOut() } },
+            onDelete = { scope.launch { accounts.deleteAccount() } },
+            onCancelSteps = accounts::cancelSteps, onDismiss = accounts::dismiss,
+        ))
+    }
 
     @Composable override fun Gate(shell: @Composable () -> Unit) {
         val s by manager.state.collectAsStateWithLifecycle()
         var readOnlyChosen by rememberSaveable { mutableStateOf(false) }
+        var showAccount by rememberSaveable { mutableStateOf(false) }
         val activity = LocalContext.current.findActivity()
         LaunchedEffect(Unit) { manager.refresh(); manager.loadOffers() } // refresh on launch (resume is handled by onResume)
         val actions = SubscriptionActions(
@@ -74,11 +114,12 @@ class PlayEditionRuntime(private val context: Context) : EditionRuntime {
         )
         when {
             !s.ready -> Box(Modifier.fillMaxSize())
+            showAccount && !s.access.granted -> AccountFullScreen(onBack = { showAccount = false }) { AccountPanel() }
             s.access.granted || readOnlyChosen -> Column(Modifier.fillMaxSize()) {
                 SubscriptionBanner(s, onSubscribe = { readOnlyChosen = false })
                 Box(Modifier.weight(1f)) { shell() }
             }
-            else -> LockedScreen(s, actions)
+            else -> LockedScreen(s, actions, onAccount = if (accounts.available) ({ showAccount = true }) else null)
         }
     }
 

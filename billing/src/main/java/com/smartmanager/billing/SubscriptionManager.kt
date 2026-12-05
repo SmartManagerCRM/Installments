@@ -67,6 +67,8 @@ class SubscriptionManager(
     private val billing: PlayBilling = PlayBilling(context),
     private val store: SecureStore = KeystoreSecureStore(context),
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Optional SmartManager account: lets the subscription follow the person to another phone or Google account. */
+    private val account: AccountBridge? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val products = setOf(config.productId)
@@ -82,8 +84,12 @@ class SubscriptionManager(
     }
 
     /** Pseudonymous id sent to Google Play with the purchase (`obfuscatedAccountId`): random, no personal data, max 64 chars. */
-    fun obfuscatedAccountId(): String = store.get(K_ACCT) ?: MessageDigest.getInstance("SHA-256").digest(ByteArray(32).also { SecureRandom().nextBytes(it) })
-        .joinToString("") { "%02x".format(it) }.also { store.put(K_ACCT, it) }
+    fun obfuscatedAccountId(): String {
+        // Signed in: a hash of the (already random, non-personal) account id, so the purchase is tied to the account on every phone.
+        account?.accountId?.let { return sha256Hex(it) }
+        return store.get(K_ACCT) ?: sha256Hex(ByteArray(32).also { SecureRandom().nextBytes(it) }.joinToString("") { b -> "%02x".format(b) }).also { store.put(K_ACCT, it) }
+    }
+    private fun sha256Hex(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
     // ---------------------------------------------------------------- decision
     private fun cached(): Entitlement? = EntitlementCodec.decode(store.get(K_ENT))?.takeIf { it.productId == config.productId }
@@ -122,7 +128,21 @@ class SubscriptionManager(
                 purchases.forEach { signatures[token(it)] = PlayPurchaseSignature.verify(it.originalJson, it.signature, key) }
             }
 
-            val resolution = SubscriptionResolver.resolve(play, products, backend.configured, outcomes, signatures, cached(), now)
+            // Signed-in account: link new purchases to it (once) and ask the backend what the account's subscription is. This is what
+            // restores access on a phone where this Google account owns nothing.
+            var accountOutcome: VerifyOutcome? = null
+            val acct = account
+            if (acct != null && acct.accountId != null) {
+                if (result.ok) for (p in play.purchases) {
+                    if (p.state == PlayPurchaseState.PURCHASED && p.productIds.any { it in products }) {
+                        val key = "linked_${acct.accountId}_${p.tokenHash}"
+                        if (store.get(key) == null && acct.linkPurchase(byHash.getValue(p.tokenHash).purchaseToken)) store.put(key, "1")
+                    }
+                }
+                accountOutcome = acct.entitlement()
+            }
+
+            val resolution = SubscriptionResolver.resolve(play, products, backend.configured, outcomes, signatures, cached(), now, accountOutcome)
             if (!resolution.keptCache) {
                 val e = resolution.entitlement
                 if (e == null) store.remove(K_ENT) else store.put(K_ENT, EntitlementCodec.encode(e))

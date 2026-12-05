@@ -37,8 +37,14 @@ object SubscriptionResolver {
         localSignatureOk: Map<String, Boolean>,
         cached: Entitlement?,
         nowMs: Long,
+        /** What the signed-in SmartManager account's linked subscription says (null = not signed in / no accounts). Works even when this phone's Google account owns nothing. */
+        account: VerifyOutcome? = null,
     ): Resolution {
-        if (!query.ok) return Resolution(cached, emptyList(), keptCache = true)
+        if (!query.ok) {
+            // Play Store unreachable: keep what we had; but a confirmed account subscription still counts (it needs no Play Store on this phone).
+            if (account is VerifyOutcome.Verified) return Resolution(PurchasePlanner.best(listOfNotNull(cached, account.entitlement), nowMs), emptyList(), keptCache = false)
+            return Resolution(cached, emptyList(), keptCache = true)
+        }
         val candidates = ArrayList<Entitlement>()
         val acks = ArrayList<String>()
         for (planned in PurchasePlanner.plan(query.purchases, ourProducts)) {
@@ -67,6 +73,12 @@ object SubscriptionResolver {
                     }
                 }
             }
+        }
+        when (account) {
+            is VerifyOutcome.Verified -> candidates += account.entitlement
+            // Account answer unavailable (offline): do not lock a customer whose last confirmed evidence came from the server.
+            VerifyOutcome.Unavailable -> if (cached != null && cached.source == EvidenceSource.SERVER && candidates.none { it.tokenHash == cached.tokenHash }) candidates += cached
+            VerifyOutcome.Rejected, null -> Unit
         }
         return Resolution(PurchasePlanner.best(candidates, nowMs), acks.distinct(), keptCache = false)
     }
