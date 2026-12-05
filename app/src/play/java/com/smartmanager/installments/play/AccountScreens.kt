@@ -146,9 +146,9 @@ private fun SignedOut(state: AccountUiState, googleEnabled: Boolean, a: AccountA
                 Text(stringResource(R.string.pa_or), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
             }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                TextButton(onClick = { mode = Mode.SIGN_IN }) { Text(stringResource(R.string.pa_mode_signin)) }
-                TextButton(onClick = { mode = Mode.CREATE }) { Text(stringResource(R.string.pa_mode_create)) }
-                TextButton(onClick = { mode = Mode.FORGOT }) { Text(stringResource(R.string.pa_mode_forgot)) }
+                TextButton(onClick = { mode = Mode.SIGN_IN }) { Text(stringResource(R.string.pa_mode_signin), fontWeight = if (mode == Mode.SIGN_IN) androidx.compose.ui.text.font.FontWeight.ExtraBold else androidx.compose.ui.text.font.FontWeight.Normal) }
+                TextButton(onClick = { mode = Mode.CREATE }) { Text(stringResource(R.string.pa_mode_create), fontWeight = if (mode == Mode.CREATE) androidx.compose.ui.text.font.FontWeight.ExtraBold else androidx.compose.ui.text.font.FontWeight.Normal) }
+                TextButton(onClick = { mode = Mode.FORGOT }) { Text(stringResource(R.string.pa_mode_forgot), fontWeight = if (mode == Mode.FORGOT) androidx.compose.ui.text.font.FontWeight.ExtraBold else androidx.compose.ui.text.font.FontWeight.Normal) }
             }
             Field(email, { email = it }, R.string.pa_email, KeyboardType.Email, false)
             if (mode != Mode.FORGOT) Field(password, { password = it }, R.string.pa_password, KeyboardType.Password, true)

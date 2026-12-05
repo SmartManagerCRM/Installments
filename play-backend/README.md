@@ -33,3 +33,7 @@ Errors: 400 invalid input, 403 wrong product, 404 unknown token, 502 Google unav
 `npm test` (Node 18+): Google responses are mocked; checks every subscription state, acknowledgement rules (never acknowledges PENDING), signature
 verification, input validation and Google outages. `core` also has an interop test (`BackendInteropTests`) that verifies entitlements signed by this
 worker with the Kotlin verifier used by the app.
+
+## Accounts (optional): Google sign-in and e-mail accounts
+Adds `/v1/auth/*`, `/v1/account*` and the web page `/account-deletion`. Needs a D1 database (`schema.sql`), `GOOGLE_WEB_CLIENT_ID`, `RESEND_API_KEY`, `MAIL_FROM`.
+Full setup, security design and policy notes: `docs/PLAY_ACCOUNTS.md`. Tests: `npm test` needs Node 22+ (the D1 SQL is tested on `node:sqlite`).
