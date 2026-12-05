@@ -21,7 +21,9 @@ fun signingValue(prop: String, env: String): String? = keystoreProps.getProperty
 // EDITIONS. Default = DIRECT edition (offline license system, unchanged). `-Pedition=play` builds the Google Play SUBSCRIPTION edition:
 // separate source set (src/play), separate string resources, Play Billing (:billing) and its own package/product configuration.
 val playEdition = (findProperty("edition") as String?) == "play"
-fun buildValue(prop: String, env: String): String = (findProperty(prop) as String?) ?: System.getenv(env) ?: ""
+// Non-secret Play edition settings (backend URL, product id, Google web client id, Play public key) can be committed in app/play.properties.
+val playProps = Properties().apply { val f = file("play.properties"); if (f.exists()) f.inputStream().use { load(it) } }
+fun buildValue(prop: String, env: String): String = (findProperty(prop) as String?) ?: System.getenv(env) ?: playProps.getProperty(prop) ?: ""
 fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {

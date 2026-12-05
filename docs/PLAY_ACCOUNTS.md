@@ -40,7 +40,7 @@ purchase / launch     --link------>  asks Google Play Developer API ------------
 4. Add Cloudflare **rate limiting** rules on `/v1/auth/*` (e.g. 20 requests/minute/IP) - the worker limits per address, the rule limits per IP.
 
 ### 3. App build
-`-PgoogleWebClientId=<web client id>` (or env `SMI_GOOGLE_WEB_CLIENT_ID`) together with `-PplayBackendUrl=https://<worker>`. Without the web client id the Google button is hidden; without the backend URL the whole account block is hidden.
+Put the public values in `app/play.properties` (copy `app/play.properties.example`; they are identifiers, not secrets, so they may be committed - send them to your developer/Claude to commit), or pass `-PgoogleWebClientId=...` / `-PplayBackendUrl=https://<worker>` / env `SMI_*`. Without the web client id the Google button is hidden; without the backend URL the whole account block is hidden.
 
 ### 4. Play Console / policy
 * **Data safety:** add *Email address* and *User IDs* (Google account id) as collected, for app functionality and account management, encrypted in transit; *Purchase history* (purchase token). Provide the **account deletion URL**: `https://<worker>/account-deletion` and describe the in-app path.

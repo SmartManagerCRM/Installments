@@ -1,0 +1,6 @@
+# Copy to app/play.properties and fill in (all values are PUBLIC identifiers, never passwords or keys):
+playProductId=smartmanager_pro
+playBackendUrl=https://your-worker.your-account.workers.dev
+googleWebClientId=1234567890-abcdef.apps.googleusercontent.com
+# "Base64-encoded RSA public key" from Play Console > Monetize > Monetization setup (optional extra check of purchase signatures)
+playLicenseKey=
