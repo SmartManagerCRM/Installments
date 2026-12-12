@@ -1,0 +1,675 @@
+/**
+ * SmartManager activation backend (Cloudflare Worker + D1). Single file, no dependencies.
+ *
+ * What it does: passwordless e-mail accounts (OTP), server-authoritative free trial, signed entitlements, hosted-checkout
+ * payments through a provider interface (Dodo Payments adapter included), webhook processing (signature, server-side
+ * verification, idempotency), and an admin API + page ("Application Activations") with a full audit log.
+ * What it never does: store or receive the shop's business data (customers/contracts/payments of the retailer),
+ * grant anything from a redirect URL, or hold card data.
+ *
+ * Bindings / variables (see README.md):
+ *   DB                         D1 database (schema.sql)
+ *   ENTITLEMENT_SIGNING_KEY    secret  base64 PKCS#8 ECDSA P-256 private key (public half is bundled in the app)
+ *   APP_SECRET                 secret  random string (pepper for OTP / session hashes)
+ *   RESEND_API_KEY, MAIL_FROM  secret / var  e-mail delivery of OTP codes
+ *   DODO_API_KEY, DODO_WEBHOOK_SECRET, DODO_ENV ("test"|"live")   payment provider
+ *   ADMIN_TOKENS               secret  JSON {"adminId":"<sha256 hex of that admin's token>"}
+ *   PUBLIC_URL                 var     https origin of this worker (checkout return page)
+ *   TRIAL_DAYS (7), GRACE_DAYS (7, subscriptions), SESSION_DAYS (90), DEFAULT_PRODUCT_ID
+ */
+
+const enc = new TextEncoder();
+const DAY = 86_400_000;
+export const FMT = 'SMI-ENT2';
+
+// ------------------------------------------------------------------ helpers
+export function canon(v) {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+}
+export function b64uEncode(bytes) {
+  let s = ''; for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function b64Decode(text) {
+  const s = atob(String(text).replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/'));
+  const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out;
+}
+const hexOf = (u8) => Array.from(u8, (b) => b.toString(16).padStart(2, '0')).join('');
+const randomBytes = (n) => crypto.getRandomValues(new Uint8Array(n));
+export async function sha256Hex(text) { return hexOf(new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(text)))); }
+export function constantTimeEqual(a, b) {
+  a = String(a); b = String(b);
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return d === 0;
+}
+const newId = (prefix) => prefix + '_' + hexOf(randomBytes(12));
+export const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+export const normEmail = (e) => String(e || '').trim().toLowerCase();
+const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra } });
+class HttpError extends Error { constructor(code, status = 400) { super(code); this.code = code; this.status = status; } }
+
+function rawToDer(raw) {
+  const trim = (x) => { let i = 0; while (i < x.length - 1 && x[i] === 0) i++; x = x.slice(i); return x[0] & 0x80 ? Uint8Array.from([0, ...x]) : x; };
+  const r = trim(raw.slice(0, 32)), s = trim(raw.slice(32, 64));
+  const body = [0x02, r.length, ...r, 0x02, s.length, ...s];
+  return Uint8Array.from([0x30, body.length, ...body]);
+}
+
+// ------------------------------------------------------------------ signed entitlements
+let signerCache = null;
+async function signerFor(env) {
+  if (signerCache && signerCache.key === env.ENTITLEMENT_SIGNING_KEY) return signerCache;
+  const priv = await crypto.subtle.importKey('pkcs8', b64Decode(env.ENTITLEMENT_SIGNING_KEY), { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+  const jwk = await crypto.subtle.exportKey('jwk', priv);
+  const pub = await crypto.subtle.importKey('jwk', { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']);
+  const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pub));
+  signerCache = { key: env.ENTITLEMENT_SIGNING_KEY, priv, kid: (await sha256HexBytes(spki)).slice(0, 8) };
+  return signerCache;
+}
+async function sha256HexBytes(u8) { return hexOf(new Uint8Array(await crypto.subtle.digest('SHA-256', u8))); }
+export function _resetForTests() { signerCache = null; }
+
+/** Envelope the app verifies offline: {alg:"ES256", fmt:"SMI-ENT2", kid, payload(b64url JSON), sig(b64url DER), v:2}. */
+export async function signEntitlement(payload, env) {
+  const s = await signerFor(env);
+  const bytes = enc.encode(canon(payload));
+  const raw = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, s.priv, bytes));
+  return canon({ alg: 'ES256', fmt: FMT, kid: s.kid, payload: b64uEncode(bytes), sig: b64uEncode(rawToDer(raw)), v: 2 });
+}
+
+// ------------------------------------------------------------------ storage (D1 / SQLite). Multi-step changes use db.batch (atomic).
+export class Store {
+  constructor(db) { this.db = db; }
+  q(sql, ...args) { return this.db.prepare(sql).bind(...args); }
+  first(sql, ...args) { return this.q(sql, ...args).first(); }
+  async all(sql, ...args) { return (await this.q(sql, ...args).all()).results || []; }
+  run(sql, ...args) { return this.q(sql, ...args).run(); }
+  batch(list) { return this.db.batch(list); }
+  product(id) { return this.first('SELECT * FROM products WHERE id = ?', id); }
+  plan(id) { return this.first('SELECT * FROM plans WHERE id = ?', id); }
+  plans(productId) { return this.all('SELECT * FROM plans WHERE product_id = ? AND active = 1 ORDER BY price_minor', productId); }
+  customerById(id) { return this.first('SELECT * FROM customers WHERE id = ?', id); }
+  customerByEmail(email) { return this.first('SELECT * FROM customers WHERE email = ?', email); }
+  installation(id) { return this.first('SELECT * FROM installations WHERE id = ?', id); }
+  async rateHit(key, windowMs, limit, now) {
+    const row = await this.first('SELECT * FROM rate_limits WHERE key = ?', key);
+    if (!row || now - row.window_start >= windowMs) { await this.run('INSERT OR REPLACE INTO rate_limits (key, window_start, count) VALUES (?, ?, 1)', key, now); return true; }
+    if (row.count >= limit) return false;
+    await this.run('UPDATE rate_limits SET count = count + 1 WHERE key = ?', key);
+    return true;
+  }
+}
+
+// ------------------------------------------------------------------ entitlement resolution
+const ACTIVE_STATES = new Set(['active']);
+/** True when the entitlement currently grants access (server view, incl. grace for subscriptions). */
+export function grants(e, now) {
+  if (!e || !ACTIVE_STATES.has(e.status)) return false;
+  if (e.starts_at > now) return false;
+  if (e.expires_at == null) return true;
+  return now <= e.expires_at + (e.grace_days || 0) * DAY;
+}
+const rank = (e) => (e.expires_at == null ? Number.MAX_SAFE_INTEGER : e.expires_at);
+
+export async function trialDays(store, env, productId) {
+  const p = await store.product(productId);
+  return Number(p && p.trial_days != null ? p.trial_days : env.TRIAL_DAYS || 7);
+}
+
+/** What this installation is entitled to right now: best paid/manual entitlement, else the trial, else nothing. */
+export async function resolveForInstallation(store, env, installation, now) {
+  const trial = await store.first('SELECT * FROM trials WHERE product_id = ? AND device_key_hash = ?', installation.product_id, installation.device_key_hash);
+  let paid = [];
+  if (installation.customer_id) paid = await store.all('SELECT * FROM entitlements WHERE customer_id = ? AND product_id = ?', installation.customer_id, installation.product_id);
+  const live = paid.filter((e) => grants(e, now)).sort((a, b) => rank(b) - rank(a));
+  if (live[0]) return { kind: 'entitlement', row: live[0], all: paid, trial };
+  // A suspended/revoked paid entitlement must be visible to the app (explains why access is locked) and blocks the trial fallback.
+  const blocked = paid.filter((e) => e.status === 'suspended' || e.status === 'revoked').sort((a, b) => b.updated_at - a.updated_at)[0];
+  if (blocked) return { kind: 'entitlement', row: blocked, all: paid, trial };
+  if (trial) return { kind: 'trial', row: trial, all: paid, trial };
+  const lapsed = paid.sort((a, b) => b.updated_at - a.updated_at)[0];
+  return lapsed ? { kind: 'entitlement', row: lapsed, all: paid, trial } : { kind: 'none', all: paid, trial };
+}
+
+export async function signedEntitlementFor(store, env, installation, now) {
+  const r = await resolveForInstallation(store, env, installation, now);
+  const base = { v: 2, productId: installation.product_id, installationId: installation.id, customerId: installation.customer_id || null, serverTime: now, issuedAt: now };
+  let payload;
+  if (r.kind === 'trial') {
+    payload = { ...base, entitlementId: 'trial_' + r.row.id, type: 'trial', planId: null, source: 'trial', graceDays: 0, startsAt: r.row.started_at, expiresAt: r.row.expires_at, status: now <= r.row.expires_at ? 'active' : 'expired' };
+  } else if (r.kind === 'entitlement') {
+    const e = r.row;
+    const status = e.status === 'active' ? (grants(e, now) ? 'active' : 'expired') : e.status;
+    payload = { ...base, entitlementId: e.id, type: e.type, planId: e.plan_id, source: e.source, graceDays: e.grace_days, startsAt: e.starts_at, expiresAt: e.expires_at, status };
+  } else {
+    payload = { ...base, entitlementId: null, type: 'none', planId: null, source: 'none', graceDays: 0, startsAt: now, expiresAt: now, status: 'expired' };
+  }
+  return { payload, envelope: await signEntitlement(payload, env) };
+}
+
+// ------------------------------------------------------------------ e-mail OTP (passwordless accounts)
+const OTP_TTL = 10 * 60_000, OTP_ATTEMPTS = 5, OTP_MIN_GAP = 60_000, OTP_PER_HOUR = 5;
+async function sendMail(env, fetchFn, to, subject, text) {
+  if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new HttpError('email_not_configured', 503);
+  const res = await fetchFn('https://api.resend.com/emails', {
+    method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text }),
+  });
+  if (!res.ok) throw new HttpError('email_send_failed', 502);
+}
+const newCode = () => String(new DataView(randomBytes(4).buffer).getUint32(0) % 1_000_000).padStart(6, '0');
+const otpHash = (env, email, code) => sha256Hex(`${env.APP_SECRET}|otp|${email}|${code}`);
+
+async function otpRequest(store, env, fetchFn, body, ip, now) {
+  const email = normEmail(body.email);
+  if (!EMAIL_RE.test(email)) throw new HttpError('bad_email');
+  if (!(await store.rateHit('otp-ip:' + ip, 3_600_000, 30, now))) throw new HttpError('rate_limited', 429);
+  const prev = await store.first('SELECT * FROM otp_codes WHERE email = ?', email);
+  let hourStart = now, hourCount = 1;
+  if (prev) {
+    if (now - prev.sent_at < OTP_MIN_GAP) throw new HttpError('too_soon', 429);
+    if (now - prev.hour_start < 3_600_000) { hourStart = prev.hour_start; hourCount = prev.hour_count + 1; if (hourCount > OTP_PER_HOUR) throw new HttpError('rate_limited', 429); }
+  }
+  const code = newCode();
+  await store.run('INSERT OR REPLACE INTO otp_codes (email, code_hash, expires_at, attempts, sent_at, hour_start, hour_count) VALUES (?, ?, ?, 0, ?, ?, ?)',
+    email, await otpHash(env, email, code), now + OTP_TTL, now, hourStart, hourCount);
+  await sendMail(env, fetchFn, email, 'Your SmartManager sign-in code', `Your sign-in code is ${code}\n\nIt expires in 10 minutes. If you did not request it, ignore this e-mail.`);
+  return { sent: true, expiresInSeconds: OTP_TTL / 1000 };
+}
+
+async function otpVerify(store, env, body, now) {
+  const email = normEmail(body.email), code = String(body.code || '').trim();
+  if (!EMAIL_RE.test(email) || !/^\d{6}$/.test(code)) throw new HttpError('bad_request');
+  const row = await store.first('SELECT * FROM otp_codes WHERE email = ?', email);
+  if (!row || row.expires_at < now || row.attempts >= OTP_ATTEMPTS) throw new HttpError('invalid_code', 401);
+  await store.run('UPDATE otp_codes SET attempts = attempts + 1 WHERE email = ?', email);
+  if (!constantTimeEqual(await otpHash(env, email, code), row.code_hash)) throw new HttpError('invalid_code', 401);
+  await store.run('DELETE FROM otp_codes WHERE email = ?', email);
+  let customer = await store.customerByEmail(email);
+  if (!customer) {
+    customer = { id: newId('cus'), email, email_verified: 1, created_at: now, last_login_at: now };
+    await store.run('INSERT INTO customers (id, email, email_verified, created_at, last_login_at) VALUES (?, ?, 1, ?, ?)', customer.id, email, now, now);
+  } else {
+    await store.run('UPDATE customers SET email_verified = 1, last_login_at = ? WHERE id = ?', now, customer.id);
+  }
+  return customer;
+}
+
+async function startSession(store, env, customerId, installationId, now) {
+  const token = b64uEncode(randomBytes(32));
+  const exp = now + Number(env.SESSION_DAYS || 90) * DAY;
+  await store.run('INSERT INTO sessions (token_hash, customer_id, installation_id, created_at, expires_at, last_used) VALUES (?, ?, ?, ?, ?, ?)',
+    await sha256Hex(`${env.APP_SECRET}|sess|${token}`), customerId, installationId || null, now, exp, now);
+  return token;
+}
+async function authenticate(request, store, env, now, required = true) {
+  const m = /^Bearer\s+([A-Za-z0-9_-]{20,100})$/.exec(request.headers.get('authorization') || '');
+  if (!m) { if (required) throw new HttpError('unauthorized', 401); return null; }
+  const s = await store.first('SELECT * FROM sessions WHERE token_hash = ?', await sha256Hex(`${env.APP_SECRET}|sess|${m[1]}`));
+  if (!s || s.expires_at < now) { if (required) throw new HttpError('unauthorized', 401); return null; }
+  const customer = await store.customerById(s.customer_id);
+  if (!customer) throw new HttpError('unauthorized', 401);
+  return { customer, session: s };
+}
+
+// ------------------------------------------------------------------ installations + trial
+/**
+ * Registers (or re-registers) an installation. The 7-day trial starts at the FIRST successful registration of a device key
+ * for a product and is keyed by that key, so a reinstall (new installation id) or a changed phone clock cannot restart it.
+ * LIMITS (documented): wiping app data does not change the app-scoped device key, but a factory reset or a different phone
+ * can obtain another trial unless the user signs in with an e-mail that already used one (see linkInstallation).
+ */
+async function registerInstallation(store, env, body, now) {
+  const id = String(body.installationId || ''), productId = String(body.productId || env.DEFAULT_PRODUCT_ID || 'smartmanager.installments');
+  if (!ID_RE.test(id) || !ID_RE.test(String(body.deviceKey || ''))) throw new HttpError('bad_request');
+  const product = await store.product(productId);
+  if (!product || !product.active) throw new HttpError('unknown_product', 404);
+  const keyHash = await sha256Hex(`${env.APP_SECRET}|dev|${productId}|${body.deviceKey}`);
+  let inst = await store.installation(id);
+  if (inst && (inst.device_key_hash !== keyHash || inst.product_id !== productId)) throw new HttpError('installation_conflict', 409);
+  if (!inst) {
+    // Reinstall: inherit the account link of the previous installation of the same device, if any.
+    const prev = await store.first('SELECT customer_id FROM installations WHERE product_id = ? AND device_key_hash = ? AND customer_id IS NOT NULL ORDER BY last_seen DESC', productId, keyHash);
+    inst = { id, product_id: productId, device_key_hash: keyHash, customer_id: null, platform: String(body.platform || '').slice(0, 20), app_version: String(body.appVersion || '').slice(0, 30), first_seen: now, last_seen: now };
+    await store.run('INSERT INTO installations (id, product_id, device_key_hash, customer_id, platform, app_version, first_seen, last_seen) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
+      id, productId, keyHash, inst.platform, inst.app_version, now, now);
+    void prev; // account links are NOT inherited silently: the owner signs in again (verified identity before attaching anything)
+  } else {
+    await store.run('UPDATE installations SET last_seen = ?, app_version = ? WHERE id = ?', now, String(body.appVersion || inst.app_version || '').slice(0, 30), id);
+  }
+  const existing = await store.first('SELECT * FROM trials WHERE product_id = ? AND device_key_hash = ?', productId, keyHash);
+  if (!existing) {
+    const days = await trialDays(store, env, productId);
+    await store.run('INSERT OR IGNORE INTO trials (id, product_id, device_key_hash, customer_id, started_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?)', newId('trl'), productId, keyHash, now, now + days * DAY);
+  }
+  return store.installation(id);
+}
+
+/** Attaches an installation to a VERIFIED customer. Never touches local data; merges trial rights (no second free trial). */
+async function linkInstallation(store, customer, installationId, now) {
+  const inst = installationId ? await store.installation(installationId) : null;
+  if (!inst) return null;
+  await store.run('UPDATE installations SET customer_id = ?, last_seen = ? WHERE id = ?', customer.id, now, inst.id);
+  const trial = await store.first('SELECT * FROM trials WHERE product_id = ? AND device_key_hash = ?', inst.product_id, inst.device_key_hash);
+  if (trial) {
+    const other = await store.first('SELECT * FROM trials WHERE customer_id = ? AND product_id = ? AND id != ? ORDER BY started_at ASC', customer.id, inst.product_id, trial.id);
+    const expires = other ? Math.min(trial.expires_at, other.expires_at) : trial.expires_at;
+    await store.run('UPDATE trials SET customer_id = ?, expires_at = ? WHERE id = ?', customer.id, expires, trial.id);
+  }
+  return store.installation(inst.id);
+}
+
+// ------------------------------------------------------------------ payment providers (provider-independent interface)
+/**
+ * A provider implements:
+ *   createCheckout(env, fetchFn, {plan, customer, paymentRef, returnUrl}) -> {sessionId, checkoutUrl}
+ *   verifyWebhook(env, rawBody, headers, nowMs) -> {id, type, data}         (throws on a bad signature / stale timestamp)
+ *   normalize(event) -> {kind, providerPaymentId?, providerSubscriptionId?, paymentRef?}
+ *   getPayment(env, fetchFn, id) -> {status, paymentRef, subscriptionId, amountMinor, currency}   (server-side verification)
+ *   getSubscription(env, fetchFn, id) -> {status, nextBillingMs}
+ */
+export async function verifyStandardWebhook(secret, rawBody, headers, nowMs, toleranceMs = 300_000) {
+  const id = headers.get('webhook-id'), ts = headers.get('webhook-timestamp'), sigHeader = headers.get('webhook-signature');
+  if (!secret || !id || !ts || !sigHeader) throw new HttpError('bad_signature', 401);
+  const tsMs = Number(ts) * 1000;
+  if (!Number.isFinite(tsMs) || Math.abs(nowMs - tsMs) > toleranceMs) throw new HttpError('stale_webhook', 401);
+  const key = await crypto.subtle.importKey('raw', b64Decode(secret.replace(/^whsec_/, '')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(`${id}.${ts}.${rawBody}`)));
+  let expected = ''; for (const b of mac) expected += String.fromCharCode(b);
+  expected = btoa(expected);
+  const ok = sigHeader.split(' ').some((part) => { const [v, sig] = part.split(','); return v === 'v1' && sig && constantTimeEqual(sig, expected); });
+  if (!ok) throw new HttpError('bad_signature', 401);
+  return id;
+}
+
+const dodoBase = (env) => (env.DODO_ENV === 'live' ? 'https://live.dodopayments.com' : 'https://test.dodopayments.com');
+const dodoHeaders = (env) => ({ authorization: 'Bearer ' + env.DODO_API_KEY, 'content-type': 'application/json' });
+const asMs = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? t : null; };
+
+export const dodo = {
+  name: 'dodo',
+  async createCheckout(env, fetchFn, { plan, customer, paymentRef, returnUrl }) {
+    if (!env.DODO_API_KEY) throw new HttpError('payments_not_configured', 503);
+    const res = await fetchFn(dodoBase(env) + '/checkouts', {
+      method: 'POST', headers: dodoHeaders(env),
+      body: JSON.stringify({ product_cart: [{ product_id: plan.provider_product_id, quantity: 1 }], customer: { email: customer.email }, return_url: returnUrl, metadata: { payment_ref: paymentRef, customer_id: customer.id, plan_id: plan.id } }),
+    });
+    if (!res.ok) throw new HttpError('checkout_failed', 502);
+    const j = await res.json();
+    if (!j.checkout_url || !/^https:\/\//.test(j.checkout_url)) throw new HttpError('checkout_failed', 502);
+    return { sessionId: j.session_id, checkoutUrl: j.checkout_url };
+  },
+  async verifyWebhook(env, rawBody, headers, nowMs) {
+    const id = await verifyStandardWebhook(env.DODO_WEBHOOK_SECRET, rawBody, headers, nowMs);
+    let ev; try { ev = JSON.parse(rawBody); } catch { throw new HttpError('bad_request'); }
+    return { id, type: String(ev.type || ''), data: ev.data || {} };
+  },
+  normalize(event) {
+    const d = event.data, md = d.metadata || {};
+    const base = { providerPaymentId: d.payment_id, providerSubscriptionId: d.subscription_id, paymentRef: md.payment_ref };
+    switch (event.type) {
+      case 'payment.succeeded': return { kind: 'payment_succeeded', ...base };
+      case 'payment.failed': case 'payment.cancelled': return { kind: 'payment_failed', ...base };
+      case 'subscription.active': return { kind: 'subscription_active', ...base };
+      case 'subscription.renewed': return { kind: 'subscription_renewed', ...base };
+      case 'subscription.expired': case 'subscription.failed': return { kind: 'subscription_ended', ...base };
+      case 'refund.succeeded': return { kind: 'refund', ...base };
+      default: return { kind: 'ignored' };
+    }
+  },
+  async getPayment(env, fetchFn, id) {
+    const res = await fetchFn(`${dodoBase(env)}/payments/${encodeURIComponent(id)}`, { headers: dodoHeaders(env) });
+    if (!res.ok) throw new HttpError('verification_failed', 502);
+    const j = await res.json();
+    return { status: j.status, paymentRef: (j.metadata || {}).payment_ref, subscriptionId: j.subscription_id || null, amountMinor: j.total_amount ?? null, currency: j.currency || null };
+  },
+  async getSubscription(env, fetchFn, id) {
+    const res = await fetchFn(`${dodoBase(env)}/subscriptions/${encodeURIComponent(id)}`, { headers: dodoHeaders(env) });
+    if (!res.ok) throw new HttpError('verification_failed', 502);
+    const j = await res.json();
+    return { status: j.status, nextBillingMs: asMs(j.next_billing_date) };
+  },
+};
+const PROVIDERS = { dodo };
+
+async function createCheckout(store, env, fetchFn, auth, body, now) {
+  const plan = await store.plan(String(body.planId || ''));
+  if (!plan || !plan.active) throw new HttpError('unknown_plan', 404);
+  if (!(await store.rateHit('checkout:' + auth.customer.id, 3_600_000, 10, now))) throw new HttpError('rate_limited', 429);
+  const provider = PROVIDERS[plan.provider]; if (!provider) throw new HttpError('payments_not_configured', 503);
+  const ref = newId('pay');
+  await store.run('INSERT INTO payments (id, customer_id, plan_id, provider, status, created_at, updated_at) VALUES (?, ?, ?, ?, \'pending\', ?, ?)', ref, auth.customer.id, plan.id, provider.name, now, now);
+  try {
+    const { sessionId, checkoutUrl } = await provider.createCheckout(env, fetchFn, { plan, customer: auth.customer, paymentRef: ref, returnUrl: `${env.PUBLIC_URL || ''}/return?ref=${ref}` });
+    await store.run('UPDATE payments SET provider_session_id = ?, updated_at = ? WHERE id = ?', sessionId || null, now, ref);
+    return { paymentRef: ref, checkoutUrl };
+  } catch (e) {
+    await store.run('UPDATE payments SET status = \'failed\', updated_at = ? WHERE id = ?', now, ref);
+    throw e;
+  }
+}
+
+const PERIOD_DAYS = { monthly: 31, annual: 366 };
+/** Applies one verified provider event. Idempotent: replays and duplicates change nothing. */
+async function applyProviderEvent(store, env, fetchFn, provider, event, now) {
+  const n = provider.normalize(event);
+  const graceDays = Number(env.GRACE_DAYS ?? 7);
+  if (n.kind === 'ignored') return 'ignored';
+
+  if (n.kind === 'payment_failed') {
+    if (n.paymentRef) await store.run('UPDATE payments SET status = \'failed\', updated_at = ? WHERE id = ? AND status = \'pending\'', now, n.paymentRef);
+    return 'payment_failed';
+  }
+
+  if (n.kind === 'refund') {
+    const pay = n.providerPaymentId ? await store.first('SELECT * FROM payments WHERE provider_payment_id = ?', n.providerPaymentId) : null;
+    if (!pay) return 'unknown_payment';
+    await store.batch([
+      store.q('UPDATE payments SET status = \'refunded\', updated_at = ? WHERE id = ?', now, pay.id),
+      store.q('UPDATE entitlements SET status = \'revoked\', updated_at = ? WHERE payment_id = ? AND status = \'active\'', now, pay.id),
+    ]);
+    return 'refunded';
+  }
+
+  if (n.kind === 'payment_succeeded') {
+    if (!n.providerPaymentId) throw new HttpError('bad_request');
+    // Never trust the webhook body alone: ask the provider.
+    const verified = await provider.getPayment(env, fetchFn, n.providerPaymentId);
+    if (verified.status !== 'succeeded') return 'not_succeeded';
+    const ref = verified.paymentRef || n.paymentRef;
+    const pay = ref ? await store.first('SELECT * FROM payments WHERE id = ?', ref) : null;
+    if (!pay) return 'unknown_reference';
+    if (pay.provider_payment_id === n.providerPaymentId) return 'duplicate';
+    const subId = verified.subscriptionId || n.providerSubscriptionId || null;
+    if (pay.status === 'succeeded' && subId) return applyProviderEvent(store, env, fetchFn, provider, { ...event, type: 'subscription.renewed', data: { ...event.data, subscription_id: subId } }, now);
+    if (pay.status === 'succeeded') return 'duplicate';
+    const plan = await store.plan(pay.plan_id);
+    let expires = null;
+    if (plan.type === 'fixed') expires = now + (plan.duration_days || 30) * DAY;
+    else if (plan.type === 'monthly' || plan.type === 'annual') {
+      expires = now + PERIOD_DAYS[plan.type] * DAY;
+      if (subId) { const s = await provider.getSubscription(env, fetchFn, subId); if (s.nextBillingMs) expires = s.nextBillingMs; }
+    }
+    const entId = newId('ent');
+    await store.batch([
+      store.q('UPDATE payments SET status = \'succeeded\', provider_payment_id = ?, provider_subscription_id = ?, amount_minor = ?, currency = ?, updated_at = ? WHERE id = ?', n.providerPaymentId, subId, verified.amountMinor, verified.currency, now, pay.id),
+      store.q('INSERT OR IGNORE INTO entitlements (id, customer_id, product_id, plan_id, type, status, starts_at, expires_at, grace_days, source, payment_id, provider_subscription_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, \'active\', ?, ?, ?, \'payment\', ?, ?, ?, ?)',
+        entId, pay.customer_id, plan.product_id, plan.id, plan.type === 'lifetime' ? 'lifetime' : plan.type, now, expires, plan.type === 'monthly' || plan.type === 'annual' ? graceDays : 0, pay.id, subId, now, now),
+    ]);
+    return 'entitlement_created';
+  }
+
+  if (n.kind === 'subscription_active' || n.kind === 'subscription_renewed' || n.kind === 'subscription_ended') {
+    const subId = n.providerSubscriptionId; if (!subId) throw new HttpError('bad_request');
+    const ent = await store.first('SELECT * FROM entitlements WHERE provider_subscription_id = ? ORDER BY created_at DESC', subId);
+    if (!ent) return 'deferred'; // payment.succeeded creates the entitlement
+    if (ent.status === 'suspended' || ent.status === 'revoked') return 'admin_state_kept';
+    if (n.kind === 'subscription_ended') {
+      await store.run('UPDATE entitlements SET expires_at = ?, grace_days = 0, status = \'expired\', updated_at = ? WHERE id = ?', Math.min(ent.expires_at ?? now, now), now, ent.id);
+      return 'subscription_ended';
+    }
+    const s = await provider.getSubscription(env, fetchFn, subId);
+    if (s.status !== 'active' || !s.nextBillingMs) return 'not_active';
+    await store.run('UPDATE entitlements SET expires_at = ?, status = \'active\', updated_at = ? WHERE id = ?', Math.max(s.nextBillingMs, ent.expires_at ?? 0), now, ent.id);
+    return 'subscription_extended';
+  }
+  return 'ignored';
+}
+
+async function handleWebhook(request, store, env, fetchFn, providerName, now) {
+  const provider = PROVIDERS[providerName]; if (!provider) throw new HttpError('not_found', 404);
+  const raw = await request.text();
+  const event = await provider.verifyWebhook(env, raw, request.headers, now);
+  if (await store.first('SELECT 1 AS x FROM webhook_events WHERE provider = ? AND id = ?', provider.name, event.id)) return json({ ok: true, duplicate: true });
+  const outcome = await applyProviderEvent(store, env, fetchFn, provider, event, now); // throws -> 5xx -> provider retries; nothing recorded
+  await store.run('INSERT OR IGNORE INTO webhook_events (id, provider, type, received_at, outcome) VALUES (?, ?, ?, ?, ?)', event.id, provider.name, event.type, now, outcome);
+  return json({ ok: true, outcome });
+}
+
+// ------------------------------------------------------------------ admin ("Application Activations")
+async function adminAuth(request, store, env, ip, now) {
+  if (!(await store.rateHit('admin-fail-guard:' + ip, 15 * 60_000, 60, now))) throw new HttpError('rate_limited', 429);
+  const m = /^Bearer\s+(\S{16,200})$/.exec(request.headers.get('authorization') || '');
+  let admins = {}; try { admins = JSON.parse(env.ADMIN_TOKENS || '{}'); } catch { /* none configured */ }
+  if (m) {
+    const h = await sha256Hex(m[1]);
+    for (const [id, expected] of Object.entries(admins)) if (constantTimeEqual(h, String(expected).toLowerCase())) return id;
+  }
+  throw new HttpError('unauthorized', 401);
+}
+const clip = (s, n) => String(s ?? '').slice(0, n);
+const entView = (e) => ({ id: e.id, productId: e.product_id, planId: e.plan_id, type: e.type, status: e.status, startsAt: e.starts_at, expiresAt: e.expires_at, graceDays: e.grace_days, source: e.source, paymentId: e.payment_id });
+const log = (store, adminId, action, { customerId = null, productId = null, entitlementId = null, prev = null, next = null, note = '' }, now) =>
+  store.q('INSERT INTO admin_actions (admin_id, action, customer_id, product_id, entitlement_id, previous_json, new_json, note, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    adminId, action, customerId, productId, entitlementId, prev ? JSON.stringify(prev) : null, next ? JSON.stringify(next) : null, clip(note, 500), now);
+
+async function customerDetail(store, id, now) {
+  const customer = await store.customerById(id); if (!customer) throw new HttpError('not_found', 404);
+  const [installations, trials, entitlements, payments, actions] = await Promise.all([
+    store.all('SELECT id, product_id, platform, app_version, first_seen, last_seen FROM installations WHERE customer_id = ? ORDER BY last_seen DESC', id),
+    store.all('SELECT * FROM trials WHERE customer_id = ?', id),
+    store.all('SELECT * FROM entitlements WHERE customer_id = ? ORDER BY created_at DESC', id),
+    store.all('SELECT * FROM payments WHERE customer_id = ? ORDER BY created_at DESC', id),
+    store.all('SELECT * FROM admin_actions WHERE customer_id = ? ORDER BY at DESC, id DESC LIMIT 100', id),
+  ]);
+  return { customer: { id: customer.id, email: customer.email, emailVerified: Boolean(customer.email_verified), createdAt: customer.created_at, lastLoginAt: customer.last_login_at },
+    installations, trials, entitlements: entitlements.map((e) => ({ ...entView(e), activeNow: grants(e, now) })), payments, actions };
+}
+
+async function routeAdmin(request, url, store, env, ip, now) {
+  const adminId = await adminAuth(request, store, env, ip, now);
+  const path = url.pathname.replace(/^\/admin\/api/, '');
+  const method = request.method;
+  if (method === 'GET' && path === '/search') {
+    const q = clip(url.searchParams.get('q'), 100).trim().toLowerCase();
+    if (q.length < 2) return json({ customers: [] });
+    const like = '%' + q.replace(/[%_\\]/g, '\\$&') + '%';
+    const rows = await store.all(`SELECT DISTINCT c.id, c.email, c.email_verified, c.created_at FROM customers c LEFT JOIN installations i ON i.customer_id = c.id
+      WHERE c.email LIKE ? ESCAPE '\\' OR c.id = ? OR i.id = ? ORDER BY c.created_at DESC LIMIT 50`, like, q, url.searchParams.get('q').trim());
+    return json({ customers: rows.map((r) => ({ id: r.id, email: r.email, emailVerified: Boolean(r.email_verified), createdAt: r.created_at })) });
+  }
+  let m;
+  if (method === 'GET' && (m = /^\/customers\/([\w-]+)$/.exec(path))) return json(await customerDetail(store, m[1], now));
+  if (method === 'GET' && path === '/config') {
+    return json({ products: await store.all('SELECT * FROM products'), plans: await store.all('SELECT * FROM plans'), trialDaysDefault: Number(env.TRIAL_DAYS || 7) });
+  }
+  if (method !== 'POST') throw new HttpError('not_found', 404);
+  const body = await readJson(request);
+  const note = clip(body.note, 500);
+
+  if ((m = /^\/products\/([\w.-]+)\/trial$/.exec(path))) {
+    const p = await store.product(m[1]); if (!p) throw new HttpError('not_found', 404);
+    const days = Number(body.trialDays); if (!Number.isInteger(days) || days < 0 || days > 365) throw new HttpError('bad_request');
+    await store.batch([store.q('UPDATE products SET trial_days = ? WHERE id = ?', days, p.id), log(store, adminId, 'set_trial_days', { productId: p.id, prev: { trialDays: p.trial_days }, next: { trialDays: days }, note }, now)]);
+    return json({ ok: true });
+  }
+
+  if ((m = /^\/customers\/([\w-]+)\/note$/.exec(path))) {
+    if (!(await store.customerById(m[1]))) throw new HttpError('not_found', 404);
+    if (!note) throw new HttpError('bad_request');
+    await log(store, adminId, 'note', { customerId: m[1], note }, now).run();
+    return json({ ok: true });
+  }
+
+  if (path === '/grant') {
+    // Manual activation. The customer is identified by e-mail; an account that has not signed in yet gets the entitlement
+    // reserved and it applies only after the owner proves the e-mail by OTP.
+    const email = normEmail(body.email), productId = String(body.productId || env.DEFAULT_PRODUCT_ID || 'smartmanager.installments');
+    if (!EMAIL_RE.test(email)) throw new HttpError('bad_email');
+    if (!(await store.product(productId))) throw new HttpError('unknown_product', 404);
+    let customer = await store.customerByEmail(email);
+    const stmts = [];
+    if (!customer) {
+      customer = { id: newId('cus'), email, email_verified: 0, created_at: now };
+      stmts.push(store.q('INSERT INTO customers (id, email, email_verified, created_at) VALUES (?, ?, 0, ?)', customer.id, email, now));
+    }
+    const mode = String(body.mode);
+    let type = 'manual', expires = null, action = 'grant_' + mode, prevEnt = null, entId = newId('ent');
+    if (mode === 'lifetime') { type = 'lifetime'; }
+    else if (mode === 'days') { const d = Number(body.days); if (!Number.isInteger(d) || d < 1 || d > 3650) throw new HttpError('bad_request'); expires = now + d * DAY; }
+    else if (mode === 'until') { expires = Date.parse(String(body.until)); if (!Number.isFinite(expires) || expires <= now) throw new HttpError('bad_request'); }
+    else if (mode === 'extend') {
+      const d = Number(body.days); if (!Number.isInteger(d) || d < 1 || d > 3650) throw new HttpError('bad_request');
+      const cur = (await store.all('SELECT * FROM entitlements WHERE customer_id = ? AND product_id = ? AND expires_at IS NOT NULL ORDER BY expires_at DESC', customer.id, productId))[0];
+      if (cur) {
+        prevEnt = entView(cur); entId = cur.id;
+        expires = Math.max(cur.expires_at, now) + d * DAY;
+        stmts.push(store.q('UPDATE entitlements SET expires_at = ?, status = \'active\', updated_at = ? WHERE id = ?', expires, now, cur.id));
+        stmts.push(log(store, adminId, 'extend', { customerId: customer.id, productId, entitlementId: cur.id, prev: prevEnt, next: { ...prevEnt, status: 'active', expiresAt: expires }, note }, now));
+        await store.batch(stmts);
+        return json({ ok: true, entitlementId: cur.id, expiresAt: expires });
+      }
+      expires = now + d * DAY; action = 'grant_days';
+    } else throw new HttpError('bad_request');
+    const row = { id: entId, type, status: 'active', starts_at: now, expires_at: expires, grace_days: 0, source: 'manual' };
+    stmts.push(store.q('INSERT INTO entitlements (id, customer_id, product_id, plan_id, type, status, starts_at, expires_at, grace_days, source, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, \'active\', ?, ?, 0, \'manual\', ?, ?)', entId, customer.id, productId, type, now, expires, now, now));
+    stmts.push(log(store, adminId, action, { customerId: customer.id, productId, entitlementId: entId, prev: prevEnt, next: entView({ ...row, product_id: productId, plan_id: null, payment_id: null }), note }, now));
+    await store.batch(stmts);
+    return json({ ok: true, entitlementId: entId, customerId: customer.id, expiresAt: expires });
+  }
+
+  if ((m = /^\/entitlements\/([\w-]+)\/(suspend|revoke|reactivate)$/.exec(path))) {
+    const e = await store.first('SELECT * FROM entitlements WHERE id = ?', m[1]); if (!e) throw new HttpError('not_found', 404);
+    const status = { suspend: 'suspended', revoke: 'revoked', reactivate: 'active' }[m[2]];
+    await store.batch([store.q('UPDATE entitlements SET status = ?, updated_at = ? WHERE id = ?', status, now, e.id),
+      log(store, adminId, m[2], { customerId: e.customer_id, productId: e.product_id, entitlementId: e.id, prev: entView(e), next: { ...entView(e), status }, note }, now)]);
+    return json({ ok: true, status });
+  }
+  throw new HttpError('not_found', 404);
+}
+
+const ADMIN_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Application Activations</title>
+<style>:root{color-scheme:light dark;--bg:#f6f8fb;--fg:#13213a;--card:#fff;--line:#d6deea;--acc:#1b4fd8;--bad:#b3261e;--ok:#1b7a3d}@media(prefers-color-scheme:dark){:root{--bg:#0e1626;--fg:#e8eefc;--card:#16233b;--line:#2a3a5c;--acc:#7aa2ff;--bad:#ff8a80;--ok:#6fdc8c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,sans-serif}main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px}h2{font-size:16px;margin:18px 0 8px}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+input,select,button{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);min-height:40px}button{background:var(--acc);color:#fff;border:0;cursor:pointer}button.sec{background:transparent;color:var(--fg);border:1px solid var(--line)}button.bad{background:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>input{flex:1;min-width:160px}table{width:100%;border-collapse:collapse;font-size:13px;display:block;overflow-x:auto}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}.pill{padding:2px 8px;border-radius:99px;border:1px solid var(--line)}.ok{color:var(--ok)}.bad{color:var(--bad)}#msg{min-height:1.4em}</style></head><body><main>
+<h1>Application Activations</h1><p id="msg"></p>
+<div class="card" id="login"><div class="row"><input id="tok" type="password" placeholder="Admin token" autocomplete="off"><button onclick="signin()">Sign in</button></div><small>The token is kept only for this browser tab.</small></div>
+<div id="app" hidden>
+<div class="card"><div class="row"><input id="q" placeholder="Search e-mail, customer ID or installation ID" onkeydown="if(event.key==='Enter')search()"><button onclick="search()">Search</button></div><div id="results"></div></div>
+<div class="card"><h2>Manual activation</h2><div class="row"><input id="gmail" placeholder="Customer e-mail" type="email"><select id="gmode"><option value="lifetime">Lifetime</option><option value="30">30 days</option><option value="90">90 days</option><option value="custom">Custom days…</option><option value="until">Until date…</option><option value="extend">Extend by days…</option></select><input id="gval" placeholder="days or YYYY-MM-DD" style="max-width:170px"></div>
+<div class="row" style="margin-top:8px"><input id="gnote" placeholder="Note (why?)"><button onclick="grant()">Apply</button></div></div>
+<div id="detail"></div>
+<div class="card"><h2>Trial length</h2><div class="row"><input id="tdays" type="number" min="0" max="365" placeholder="days" style="max-width:120px"><button class="sec" onclick="setTrial()">Set for SmartManager Installments</button></div></div>
+</div></main>
+<script>
+let T=sessionStorage.getItem('t')||'';const $=id=>document.getElementById(id),msg=(t,bad)=>{$('msg').textContent=t||'';$('msg').className=bad?'bad':'ok'};
+const fmt=ms=>ms==null?'never':new Date(ms).toISOString().slice(0,16).replace('T',' ');
+async function api(p,opt={}){const r=await fetch('/admin/api'+p,{...opt,headers:{authorization:'Bearer '+T,'content-type':'application/json'}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
+function show(){$('login').hidden=!!T;$('app').hidden=!T}show();
+async function signin(){T=$('tok').value.trim();try{await api('/config');sessionStorage.setItem('t',T);msg('');show()}catch(e){T='';msg('Sign-in failed',1)}}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function search(){try{const j=await api('/search?q='+encodeURIComponent($('q').value));$('results').innerHTML='<table><tr><th>E-mail</th><th>Verified</th><th>Created</th><th></th></tr>'+j.customers.map(c=>'<tr><td>'+esc(c.email)+'</td><td>'+(c.emailVerified?'yes':'no')+'</td><td>'+fmt(c.createdAt)+'</td><td><button class="sec" onclick="open_(\\''+esc(c.id)+'\\')">Open</button></td></tr>').join('')+'</table>'}catch(e){msg(e.message,1)}}
+async function open_(id){try{const d=await api('/customers/'+id);window._c=d.customer;$('gmail').value=d.customer.email;
+$('detail').innerHTML='<div class="card"><h2>'+esc(d.customer.email)+' <span class="pill">'+(d.customer.emailVerified?'verified':'not verified')+'</span></h2><small>'+esc(d.customer.id)+' · created '+fmt(d.customer.createdAt)+' · last sign-in '+fmt(d.customer.lastLoginAt)+'</small>'+
+'<h2>Entitlements</h2><table><tr><th>Type</th><th>Status</th><th>Active now</th><th>Expires</th><th>Source</th><th></th></tr>'+d.entitlements.map(e=>'<tr><td>'+e.type+'</td><td>'+e.status+'</td><td>'+(e.activeNow?'<span class=ok>yes</span>':'<span class=bad>no</span>')+'</td><td>'+fmt(e.expiresAt)+'</td><td>'+e.source+'</td><td><button class="sec" onclick="act(\\''+e.id+'\\',\\'suspend\\')">Suspend</button> <button class="sec" onclick="act(\\''+e.id+'\\',\\'reactivate\\')">Reactivate</button> <button class="bad" onclick="act(\\''+e.id+'\\',\\'revoke\\')">Revoke</button></td></tr>').join('')+'</table>'+
+'<h2>Devices</h2><table><tr><th>Installation</th><th>Platform</th><th>App</th><th>Last seen</th></tr>'+d.installations.map(i=>'<tr><td>'+esc(i.id)+'</td><td>'+esc(i.platform)+'</td><td>'+esc(i.app_version)+'</td><td>'+fmt(i.last_seen)+'</td></tr>').join('')+'</table>'+
+'<h2>Trial</h2><table>'+d.trials.map(t=>'<tr><td>started '+fmt(t.started_at)+'</td><td>expires '+fmt(t.expires_at)+'</td></tr>').join('')+'</table>'+
+'<h2>Payments</h2><table><tr><th>When</th><th>Status</th><th>Provider</th><th>Amount</th></tr>'+d.payments.map(p=>'<tr><td>'+fmt(p.created_at)+'</td><td>'+p.status+'</td><td>'+p.provider+'</td><td>'+(p.amount_minor??'')+' '+(p.currency||'')+'</td></tr>').join('')+'</table>'+
+'<div class="row" style="margin-top:8px"><input id="nnote" placeholder="Add a note"><button class="sec" onclick="note()">Save note</button></div>'+
+'<h2>History</h2><table><tr><th>When</th><th>Admin</th><th>Action</th><th>Note</th></tr>'+d.actions.map(a=>'<tr><td>'+fmt(a.at)+'</td><td>'+esc(a.admin_id)+'</td><td>'+esc(a.action)+'</td><td>'+esc(a.note)+'</td></tr>').join('')+'</table></div>'}catch(e){msg(e.message,1)}}
+async function act(id,a){const n=prompt('Note (required for the history):');if(n===null)return;try{await api('/entitlements/'+id+'/'+a,{method:'POST',body:JSON.stringify({note:n})});open_(window._c.id);msg('Done')}catch(e){msg(e.message,1)}}
+async function note(){try{await api('/customers/'+window._c.id+'/note',{method:'POST',body:JSON.stringify({note:$('nnote').value})});open_(window._c.id)}catch(e){msg(e.message,1)}}
+async function grant(){const m=$('gmode').value,v=$('gval').value.trim();let b={email:$('gmail').value,note:$('gnote').value};
+if(m==='lifetime')b.mode='lifetime';else if(m==='30'||m==='90'){b.mode='days';b.days=+m}else if(m==='custom'){b.mode='days';b.days=+v}else if(m==='until'){b.mode='until';b.until=v+'T23:59:59Z'}else{b.mode='extend';b.days=+v}
+if(!confirm('Apply "'+$('gmode').selectedOptions[0].text+'" to '+b.email+'?'))return;try{const r=await api('/grant',{method:'POST',body:JSON.stringify(b)});msg('Activated');open_(r.customerId||window._c.id)}catch(e){msg(e.message,1)}}
+async function setTrial(){try{await api('/products/smartmanager.installments/trial',{method:'POST',body:JSON.stringify({trialDays:+$('tdays').value,note:'trial length'})});msg('Trial length updated')}catch(e){msg(e.message,1)}}
+</script></body></html>`;
+
+const RETURN_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartManager</title><style>body{font:16px system-ui;margin:0;padding:24px;max-width:480px;margin:auto}</style></head><body><h1>Thank you</h1><p>You can close this page and go back to the SmartManager app. Your activation is confirmed automatically once the payment provider confirms the payment to our server — this page itself does not activate anything.</p></body></html>`;
+
+// ------------------------------------------------------------------ router
+async function readJson(request) {
+  const text = await request.text();
+  if (text.length > 20_000) throw new HttpError('too_large', 413);
+  try { const v = JSON.parse(text || '{}'); return v && typeof v === 'object' ? v : {}; } catch { throw new HttpError('bad_json'); }
+}
+
+export async function handleRequest(request, env, deps = {}) {
+  const now = deps.now ?? Date.now();
+  const fetchFn = deps.fetch ?? fetch;
+  const store = deps.store ?? new Store(env.DB);
+  const url = new URL(request.url);
+  const ip = request.headers.get('cf-connecting-ip') || 'local';
+  try {
+    const { pathname: p } = url, method = request.method;
+    if (method === 'GET' && p === '/health') return json({ ok: true });
+    if (method === 'GET' && p === '/return') return new Response(RETURN_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    if (method === 'GET' && (p === '/admin' || p === '/admin/')) return new Response(ADMIN_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'" } });
+    if (p.startsWith('/admin/api/')) return await routeAdmin(request, url, store, env, ip, now);
+    let m;
+    if (method === 'POST' && (m = /^\/v1\/webhooks\/(\w+)$/.exec(p))) return await handleWebhook(request, store, env, fetchFn, m[1], now);
+    if (method === 'GET' && p === '/v1/plans') return json({ plans: (await store.plans(String(url.searchParams.get('productId') || env.DEFAULT_PRODUCT_ID || 'smartmanager.installments'))).map((x) => ({ id: x.id, name: x.name, type: x.type, durationDays: x.duration_days, priceMinor: x.price_minor, currency: x.currency })) });
+
+    if (method === 'POST' && p === '/v1/installations/register') {
+      if (!(await store.rateHit('reg-ip:' + ip, 3_600_000, 60, now))) throw new HttpError('rate_limited', 429);
+      const inst = await registerInstallation(store, env, await readJson(request), now);
+      const { payload, envelope } = await signedEntitlementFor(store, env, inst, now);
+      return json({ entitlement: envelope, summary: payload });
+    }
+    if (method === 'POST' && p === '/v1/entitlement/refresh') {
+      const body = await readJson(request);
+      const inst = await store.installation(String(body.installationId || ''));
+      if (!inst) throw new HttpError('unknown_installation', 404);
+      // An installation can only be refreshed by someone who knows its secret device key (prevents id guessing).
+      const keyHash = await sha256Hex(`${env.APP_SECRET}|dev|${inst.product_id}|${body.deviceKey}`);
+      if (!constantTimeEqual(keyHash, inst.device_key_hash)) throw new HttpError('unauthorized', 401);
+      await store.run('UPDATE installations SET last_seen = ? WHERE id = ?', now, inst.id);
+      const { payload, envelope } = await signedEntitlementFor(store, env, inst, now);
+      return json({ entitlement: envelope, summary: payload });
+    }
+    if (method === 'POST' && p === '/v1/auth/otp/request') return json(await otpRequest(store, env, fetchFn, await readJson(request), ip, now));
+    if (method === 'POST' && p === '/v1/auth/otp/verify') {
+      const body = await readJson(request);
+      const customer = await otpVerify(store, env, body, now);
+      let inst = null;
+      if (body.installationId) {
+        const cand = await store.installation(String(body.installationId));
+        const keyHash = cand ? await sha256Hex(`${env.APP_SECRET}|dev|${cand.product_id}|${body.deviceKey}`) : '';
+        if (cand && constantTimeEqual(keyHash, cand.device_key_hash)) inst = await linkInstallation(store, customer, cand.id, now);
+      }
+      const token = await startSession(store, env, customer.id, inst && inst.id, now);
+      const out = { sessionToken: token, account: { id: customer.id, email: customer.email, emailVerified: true } };
+      if (inst) { const s = await signedEntitlementFor(store, env, inst, now); out.entitlement = s.envelope; out.summary = s.payload; }
+      return json(out);
+    }
+    if (method === 'POST' && p === '/v1/auth/signout') {
+      const a = await authenticate(request, store, env, now);
+      await store.run('DELETE FROM sessions WHERE token_hash = ?', a.session.token_hash);
+      return json({ ok: true });
+    }
+    if (method === 'GET' && p === '/v1/account') {
+      const a = await authenticate(request, store, env, now);
+      const d = await customerDetail(store, a.customer.id, now);
+      return json({ account: d.customer, entitlements: d.entitlements, installations: d.installations.map((i) => ({ id: i.id, platform: i.platform, lastSeen: i.last_seen })), payments: d.payments.map((x) => ({ id: x.id, status: x.status, createdAt: x.created_at })) });
+    }
+    if (method === 'POST' && p === '/v1/checkout') return json(await createCheckout(store, env, fetchFn, await authenticate(request, store, env, now), await readJson(request), now));
+    if (method === 'GET' && (m = /^\/v1\/payments\/([\w-]+)$/.exec(p))) {
+      const a = await authenticate(request, store, env, now);
+      const pay = await store.first('SELECT id, status, created_at FROM payments WHERE id = ? AND customer_id = ?', m[1], a.customer.id);
+      if (!pay) throw new HttpError('not_found', 404);
+      return json({ id: pay.id, status: pay.status });
+    }
+    if (method === 'POST' && p === '/v1/purchases/restore') {
+      // Restore PURCHASE (entitlements of the verified account), never business data.
+      const a = await authenticate(request, store, env, now);
+      const body = await readJson(request);
+      const inst = await linkInstallation(store, a.customer, String(body.installationId || ''), now);
+      if (!inst) throw new HttpError('unknown_installation', 404);
+      const s = await signedEntitlementFor(store, env, inst, now);
+      return json({ entitlement: s.envelope, summary: s.payload });
+    }
+    throw new HttpError('not_found', 404);
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.code }, e.status);
+    console.error('unhandled', e && e.message);
+    return json({ error: 'server_error' }, 500);
+  }
+}
+
+export default { fetch: (request, env) => handleRequest(request, env) };

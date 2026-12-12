@@ -25,6 +25,7 @@ interface BackupSecretStore {
  * There is deliberately no plaintext fallback: if the Keystore fails, backups fail loudly.
  */
 class KeystoreBackupSecretStore(context: Context) : BackupSecretStore {
+    private companion object { const val ALIAS = "smi_backup_secret_key" }
     private val prefs = context.getSharedPreferences("smi_backup_secret", Context.MODE_PRIVATE)
 
     override var acknowledged: Boolean

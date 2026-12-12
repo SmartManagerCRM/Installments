@@ -1,0 +1,297 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { world, NOW0, DAY } from './helpers.js';
+
+const reg = (w, id = 'install-0001', key = 'devkey-0001-abcdef', extra = {}) =>
+  w.req('POST', '/v1/installations/register', { body: { installationId: id, deviceKey: key, appVersion: '1.2', platform: 'android', ...extra } });
+
+test('trial: starts at first registration, signed, 7 days by default', async () => {
+  const w = await world();
+  const res = await w.json(await reg(w));
+  const v = await w.verifyEnvelope(res.entitlement);
+  assert.equal(v.ok, true); assert.equal(v.fmt, 'SMI-ENT2');
+  assert.equal(v.payload.type, 'trial'); assert.equal(v.payload.status, 'active');
+  assert.equal(v.payload.startsAt, NOW0); assert.equal(v.payload.expiresAt, NOW0 + 7 * DAY);
+  assert.equal(v.payload.installationId, 'install-0001'); assert.equal(v.payload.customerId, null);
+});
+
+test('trial: reinstall (new installation id, same device key) and later calls do not restart it', async () => {
+  const w = await world();
+  await reg(w);
+  w.now += 5 * DAY;
+  const again = await w.verifyEnvelope((await w.json(await reg(w, 'install-0002'))).entitlement);
+  assert.equal(again.payload.expiresAt, NOW0 + 7 * DAY, 'expiry unchanged by reinstall');
+  w.now += 3 * DAY; // past expiry
+  const late = await w.verifyEnvelope((await w.json(await reg(w, 'install-0003'))).entitlement);
+  assert.equal(late.payload.status, 'expired');
+  assert.equal(late.payload.expiresAt, NOW0 + 7 * DAY);
+});
+
+test('trial length is configurable from the backend (per product) and by env default', async () => {
+  const w = await world({ TRIAL_DAYS: '14' });
+  const a = await w.verifyEnvelope((await w.json(await reg(w, 'install-0001', 'devkey-0001-abcdef'))).envelope ?? (await w.json(await reg(w, 'install-0001', 'devkey-0001-abcdef'))).entitlement);
+  assert.equal(a.payload.expiresAt, NOW0 + 14 * DAY);
+  const r = await w.req('POST', '/admin/api/products/smartmanager.installments/trial', { admin: true, body: { trialDays: 30, note: 'promo' } });
+  assert.equal(r.status, 200);
+  const b = await w.verifyEnvelope((await w.json(await reg(w, 'install-0009', 'devkey-9999-abcdef'))).entitlement);
+  assert.equal(b.payload.expiresAt, NOW0 + 30 * DAY);
+});
+
+test('registration validation, conflicts and rate limit', async () => {
+  const w = await world();
+  assert.equal((await reg(w, 'x', 'y')).status, 400);
+  await reg(w);
+  assert.equal((await reg(w, 'install-0001', 'devkey-OTHER-abcdef')).status, 409);
+  assert.equal((await reg(w, 'install-0001', 'devkey-0001-abcdef', { productId: 'nope-product' })).status, 404);
+  const refresh = await w.req('POST', '/v1/entitlement/refresh', { body: { installationId: 'install-0001', deviceKey: 'devkey-WRONG-abcdef' } });
+  assert.equal(refresh.status, 401, 'guessing an installation id is not enough');
+  const ok = await w.req('POST', '/v1/entitlement/refresh', { body: { installationId: 'install-0001', deviceKey: 'devkey-0001-abcdef' } });
+  assert.equal(ok.status, 200);
+});
+
+test('OTP: no registration required before trial; sign-in is passwordless, codes are single-use and throttled', async () => {
+  const w = await world();
+  await reg(w); // trial works with no account
+  assert.equal((await w.req('POST', '/v1/auth/otp/request', { body: { email: 'not-an-email' } })).status, 400);
+  assert.equal((await w.req('POST', '/v1/auth/otp/request', { body: { email: 'Owner@Example.com' } })).status, 200);
+  assert.equal((await w.req('POST', '/v1/auth/otp/request', { body: { email: 'owner@example.com' } })).status, 429, 'resend too soon');
+  const code = w.mails[0].code; assert.equal(w.mails[0].to, 'owner@example.com');
+  assert.equal((await w.req('POST', '/v1/auth/otp/verify', { body: { email: 'owner@example.com', code: '000000' } })).status, 401);
+  const ok = await w.req('POST', '/v1/auth/otp/verify', { body: { email: 'owner@example.com', code } });
+  assert.equal(ok.status, 200);
+  const j = await w.json(ok); assert.ok(j.sessionToken); assert.equal(j.account.emailVerified, true);
+  assert.equal((await w.req('POST', '/v1/auth/otp/verify', { body: { email: 'owner@example.com', code } })).status, 401, 'code is single use');
+});
+
+test('OTP: five wrong attempts burn the code', async () => {
+  const w = await world();
+  await w.req('POST', '/v1/auth/otp/request', { body: { email: 'a@example.com' } });
+  const code = w.mails[0].code;
+  for (let i = 0; i < 5; i++) await w.req('POST', '/v1/auth/otp/verify', { body: { email: 'a@example.com', code: code === '111111' ? '222222' : '111111' } });
+  assert.equal((await w.req('POST', '/v1/auth/otp/verify', { body: { email: 'a@example.com', code } })).status, 401);
+});
+
+test('sign-in links the installation but does not grant anything or change the trial; sign-out ends the session', async () => {
+  const w = await world();
+  const s = await w.signup('owner@example.com');
+  const sum = await w.verifyEnvelope(s.res.entitlement);
+  assert.equal(sum.payload.type, 'trial'); assert.equal(sum.payload.customerId, s.account.id);
+  const acct = await w.json(await w.req('GET', '/v1/account', { token: s.token }));
+  assert.equal(acct.installations.length, 1);
+  assert.equal((await w.req('GET', '/v1/account')).status, 401);
+  assert.equal((await w.req('POST', '/v1/auth/signout', { token: s.token })).status, 200);
+  assert.equal((await w.req('GET', '/v1/account', { token: s.token })).status, 401);
+});
+
+test('trial is not doubled by signing in on a second phone with the same account', async () => {
+  const w = await world();
+  await w.signup('owner@example.com', 'phone-A-0001');
+  w.now += 3 * DAY;
+  const b = await w.signup('owner@example.com', 'phone-B-0001');
+  const v = await w.verifyEnvelope(b.res.entitlement);
+  assert.equal(v.payload.expiresAt, NOW0 + 7 * DAY, 'second device inherits the account trial end, no fresh 7 days');
+});
+
+test('checkout needs a verified sign-in; return URL and redirect never activate', async () => {
+  const w = await world(); await w.seedPlans();
+  assert.equal((await w.req('POST', '/v1/checkout', { body: { planId: 'lifetime' } })).status, 401);
+  const s = await w.signup('buyer@example.com');
+  const co = await w.json(await w.req('POST', '/v1/checkout', { token: s.token, body: { planId: 'lifetime' } }));
+  assert.match(co.checkoutUrl, /^https:\/\/checkout\.dodopayments\.com\//); assert.match(co.paymentRef, /^pay_/);
+  const sent = JSON.parse(w.calls.find((c) => c.url.endsWith('/checkouts')).init.body);
+  assert.equal(sent.product_cart[0].product_id, 'pdt_life'); assert.equal(sent.metadata.payment_ref, co.paymentRef);
+  assert.match(sent.return_url, /^https:\/\/act\.test\/return\?ref=pay_/);
+  // user "returns" from the provider: nothing changes
+  assert.equal((await w.req('GET', '/return?ref=' + co.paymentRef + '&status=succeeded')).status, 200);
+  const st = await w.json(await w.req('GET', '/v1/payments/' + co.paymentRef, { token: s.token }));
+  assert.equal(st.status, 'pending');
+  const ent = await w.verifyEnvelope((await w.json(await w.req('POST', '/v1/entitlement/refresh', { body: { installationId: s.installationId, deviceKey: s.deviceKey } }))).entitlement);
+  assert.equal(ent.payload.type, 'trial');
+  assert.equal((await w.req('POST', '/v1/checkout', { token: s.token, body: { planId: 'nope' } })).status, 404);
+});
+
+async function purchase(w, s, planId, { providerPaymentId = 'pay_dodo_1', webhookId, sub } = {}) {
+  const co = await w.json(await w.req('POST', '/v1/checkout', { token: s.token, body: { planId } }));
+  w.dodo.payments[providerPaymentId] = { status: 'succeeded', metadata: { payment_ref: co.paymentRef }, subscription_id: sub || null, total_amount: 9900, currency: 'USD' };
+  const ev = await w.signWebhook({ business_id: 'b', type: 'payment.succeeded', timestamp: new Date(w.now).toISOString(), data: { payload_type: 'Payment', payment_id: providerPaymentId, subscription_id: sub || null, metadata: { payment_ref: co.paymentRef } } }, { id: webhookId });
+  return { co, ev };
+}
+const post = (w, ev) => w.req('POST', '/v1/webhooks/dodo', { raw: ev.raw, headers: ev.headers });
+const refresh = async (w, s) => (await w.verifyEnvelope((await w.json(await w.req('POST', '/v1/entitlement/refresh', { body: { installationId: s.installationId, deviceKey: s.deviceKey } }))).entitlement)).payload;
+
+test('lifetime payment: signed webhook -> verified with provider -> entitlement; replay is a no-op', async () => {
+  const w = await world(); await w.seedPlans();
+  const s = await w.signup('buyer@example.com');
+  const { ev, co } = await purchase(w, s, 'lifetime');
+  const r1 = await w.json(await post(w, ev)); assert.equal(r1.outcome, 'entitlement_created');
+  const p = await refresh(w, s);
+  assert.equal(p.type, 'lifetime'); assert.equal(p.status, 'active'); assert.equal(p.expiresAt, null); assert.equal(p.source, 'payment');
+  const r2 = await w.json(await post(w, ev)); assert.equal(r2.duplicate, true);
+  // same payment id under a NEW webhook id must not create a second entitlement either
+  const ev2 = await w.signWebhook(JSON.parse(ev.raw), { id: 'evt_other' });
+  assert.equal((await w.json(await post(w, ev2))).outcome, 'duplicate');
+  assert.equal(w.db.raw.prepare('SELECT COUNT(*) AS n FROM entitlements').get().n, 1);
+  assert.equal((await w.json(await w.req('GET', '/v1/payments/' + co.paymentRef, { token: s.token }))).status, 'succeeded');
+});
+
+test('webhook security: bad signature, wrong secret, stale timestamp, missing headers are rejected and change nothing', async () => {
+  const w = await world(); await w.seedPlans();
+  const s = await w.signup('buyer@example.com');
+  const { ev } = await purchase(w, s, 'lifetime');
+  const bad = { raw: ev.raw, headers: { ...ev.headers, 'webhook-signature': 'v1,AAAA' } };
+  assert.equal((await post(w, bad)).status, 401);
+  const wrongSecret = await w.signWebhook(JSON.parse(ev.raw), { secret: Buffer.from('another-secret-another-secret').toString('base64') });
+  assert.equal((await post(w, wrongSecret)).status, 401);
+  const stale = await w.signWebhook(JSON.parse(ev.raw), { ts: Math.floor(w.now / 1000) - 3600 });
+  assert.equal((await post(w, stale)).status, 401);
+  assert.equal((await w.req('POST', '/v1/webhooks/dodo', { raw: ev.raw })).status, 401);
+  const tampered = { raw: ev.raw.replace('pay_dodo_1', 'pay_dodo_2'), headers: ev.headers };
+  assert.equal((await post(w, tampered)).status, 401);
+  assert.equal((await w.req('POST', '/v1/webhooks/unknown', { raw: ev.raw, headers: ev.headers })).status, 404);
+  assert.equal((await refresh(w, s)).type, 'trial');
+});
+
+test('a validly SIGNED webhook still grants nothing unless the provider confirms the payment', async () => {
+  const w = await world(); await w.seedPlans();
+  const s = await w.signup('buyer@example.com');
+  const { ev } = await purchase(w, s, 'lifetime');
+  w.dodo.payments['pay_dodo_1'].status = 'failed';
+  assert.equal((await w.json(await post(w, ev))).outcome, 'not_succeeded');
+  assert.equal((await refresh(w, s)).type, 'trial');
+  const unknown = await w.signWebhook({ type: 'payment.succeeded', data: { payment_id: 'pay_missing', metadata: { payment_ref: 'pay_x' } } });
+  assert.equal((await post(w, unknown)).status, 502, 'provider cannot confirm: error so the provider retries; nothing recorded');
+  assert.equal(w.db.raw.prepare('SELECT COUNT(*) AS n FROM entitlements').get().n, 0);
+});
+
+test('a payment reference cannot be replayed onto another customer', async () => {
+  const w = await world(); await w.seedPlans();
+  const a = await w.signup('a@example.com'), b = await w.signup('b@example.com');
+  const { ev } = await purchase(w, a, 'lifetime');
+  await post(w, ev);
+  assert.equal((await refresh(w, b)).type, 'trial');
+  assert.equal((await refresh(w, a)).type, 'lifetime');
+});
+
+test('fixed-duration plan expires at the signed date; subscription uses provider period + grace and renews', async () => {
+  const w = await world(); await w.seedPlans();
+  const s = await w.signup('buyer@example.com');
+  const { ev } = await purchase(w, s, 'd90', { providerPaymentId: 'pay_fixed' });
+  await post(w, ev);
+  const p = await refresh(w, s); assert.equal(p.type, 'fixed'); assert.equal(p.expiresAt, NOW0 + 61_000 + 90 * DAY);
+
+  const s2 = await w.signup('sub@example.com');
+  const next = NOW0 + 100_000 + 30 * DAY;
+  w.dodo.subs['sub_1'] = { status: 'active', next_billing_date: new Date(next).toISOString() };
+  const { ev: ev2 } = await purchase(w, s2, 'monthly', { providerPaymentId: 'pay_m1', sub: 'sub_1' });
+  await post(w, ev2);
+  const q = await refresh(w, s2); assert.equal(q.type, 'monthly'); assert.equal(q.expiresAt, next); assert.equal(q.graceDays, 7);
+  // renewal event
+  const later = next + DAY; w.now = later - 10 * DAY;
+  w.dodo.subs['sub_1'] = { status: 'active', next_billing_date: new Date(next + 30 * DAY).toISOString() };
+  const renew = await w.signWebhook({ type: 'subscription.renewed', data: { subscription_id: 'sub_1' } });
+  assert.equal((await w.json(await post(w, renew))).outcome, 'subscription_extended');
+  assert.equal((await refresh(w, s2)).expiresAt, next + 30 * DAY);
+  // ended
+  const ended = await w.signWebhook({ type: 'subscription.expired', data: { subscription_id: 'sub_1' } });
+  await post(w, ended);
+  const e = await refresh(w, s2); assert.equal(e.status, 'expired');
+});
+
+test('refund revokes the entitlement', async () => {
+  const w = await world(); await w.seedPlans();
+  const s = await w.signup('buyer@example.com');
+  const { ev } = await purchase(w, s, 'lifetime'); await post(w, ev);
+  const refund = await w.signWebhook({ type: 'refund.succeeded', data: { payment_id: 'pay_dodo_1' } });
+  assert.equal((await w.json(await post(w, refund))).outcome, 'refunded');
+  assert.equal((await refresh(w, s)).status, 'revoked');
+});
+
+test('restore purchase: a verified sign-in on a NEW phone gets the entitlement; local data is never involved', async () => {
+  const w = await world(); await w.seedPlans();
+  const a = await w.signup('buyer@example.com', 'phone-A-0001');
+  const { ev } = await purchase(w, a, 'lifetime'); await post(w, ev);
+  const b = await w.signup('buyer@example.com', 'phone-B-0001');
+  const p = await w.verifyEnvelope(b.res.entitlement);
+  assert.equal(p.payload.type, 'lifetime'); assert.equal(p.payload.installationId, 'phone-B-0001');
+  const r = await w.json(await w.req('POST', '/v1/purchases/restore', { token: b.token, body: { installationId: 'phone-B-0001' } }));
+  assert.equal((await w.verifyEnvelope(r.entitlement)).payload.type, 'lifetime');
+});
+
+// ----------------------------------------------------------------------------- admin
+test('admin: authorization is strict', async () => {
+  const w = await world();
+  assert.equal((await w.req('GET', '/admin/api/search?q=ab')).status, 401);
+  assert.equal((await w.req('GET', '/admin/api/search?q=ab', { admin: 'wrong-token-wrong-token' })).status, 401);
+  assert.equal((await w.req('GET', '/admin/api/search?q=ab', { token: 'a-user-session-token-123456' })).status, 401);
+  assert.equal((await w.req('GET', '/admin/api/search?q=ab', { admin: true })).status, 200);
+  const page = await w.req('GET', '/admin'); assert.equal(page.status, 200);
+  assert.match(await page.text(), /Application Activations/);
+});
+
+test('admin: manual lifetime activation reaches the app as a signed entitlement, is audit-logged, and applies only after e-mail verification', async () => {
+  const w = await world();
+  const g = await w.json(await w.req('POST', '/admin/api/grant', { admin: true, body: { email: 'Customer@Example.com', mode: 'lifetime', note: 'bank transfer #77' } }));
+  assert.ok(g.entitlementId);
+  // before the owner proves the e-mail nothing can be obtained by guessing
+  await w.req('POST', '/v1/installations/register', { body: { installationId: 'phone-0001', deviceKey: 'devkey-phone-0001' } });
+  const refreshAnon = await refresh(w, { installationId: 'phone-0001', deviceKey: 'devkey-phone-0001' });
+  assert.equal(refreshAnon.type, 'trial');
+  const s = await w.signup('customer@example.com', 'phone-0002');
+  const p = (await w.verifyEnvelope(s.res.entitlement)).payload;
+  assert.equal(p.type, 'lifetime'); assert.equal(p.source, 'manual'); assert.equal(p.status, 'active');
+  const d = await w.json(await w.req('GET', '/admin/api/customers/' + g.customerId, { admin: true }));
+  const a = d.actions.find((x) => x.action === 'grant_lifetime');
+  assert.equal(a.admin_id, 'alice'); assert.equal(a.note, 'bank transfer #77'); assert.ok(a.at); assert.equal(a.customer_id, g.customerId); assert.equal(a.product_id, 'smartmanager.installments');
+  assert.equal(JSON.parse(a.new_json).type, 'lifetime');
+  assert.equal(d.customer.emailVerified, true);
+});
+
+test('admin: 30/90/custom/until/extend, suspend, reactivate, revoke – each audited with previous and new state', async () => {
+  const w = await world();
+  const g1 = await w.json(await w.req('POST', '/admin/api/grant', { admin: true, body: { email: 'c@example.com', mode: 'days', days: 30, note: 'promo' } }));
+  assert.equal(g1.expiresAt, NOW0 + 30 * DAY);
+  const ext = await w.json(await w.req('POST', '/admin/api/grant', { admin: true, body: { email: 'c@example.com', mode: 'extend', days: 10, note: 'goodwill' } }));
+  assert.equal(ext.expiresAt, NOW0 + 40 * DAY); assert.equal(ext.entitlementId, g1.entitlementId);
+  const until = await w.json(await w.req('POST', '/admin/api/grant', { admin: true, body: { email: 'c@example.com', mode: 'until', until: '2027-06-30T00:00:00Z' } }));
+  assert.equal(until.expiresAt, Date.parse('2027-06-30T00:00:00Z'));
+  assert.equal((await w.req('POST', '/admin/api/grant', { admin: true, body: { email: 'c@example.com', mode: 'until', until: '2020-01-01' } })).status, 400);
+  assert.equal((await w.req('POST', '/admin/api/grant', { admin: true, body: { email: 'bad', mode: 'lifetime' } })).status, 400);
+  const s = await w.signup('c@example.com');
+  assert.equal((await refresh(w, s)).status, 'active');
+  await w.req('POST', `/admin/api/entitlements/${until.entitlementId}/suspend`, { admin: true, body: { note: 'chargeback review' } });
+  await w.req('POST', `/admin/api/entitlements/${g1.entitlementId}/suspend`, { admin: true, body: { note: 'x' } });
+  const sus = await refresh(w, s); assert.equal(sus.status, 'suspended');
+  await w.req('POST', `/admin/api/entitlements/${until.entitlementId}/reactivate`, { admin: true, body: { note: 'resolved' } });
+  assert.equal((await refresh(w, s)).status, 'active');
+  await w.req('POST', `/admin/api/entitlements/${until.entitlementId}/revoke`, { admin: true, body: { note: 'fraud' } });
+  assert.equal((await refresh(w, s)).status, 'suspended', 'the other (suspended) one is still the latest blocked state');
+  const cust = (await w.json(await w.req('GET', '/admin/api/search?q=c@example', { admin: true }))).customers[0];
+  const d = await w.json(await w.req('GET', '/admin/api/customers/' + cust.id, { admin: true }));
+  const names = d.actions.map((x) => x.action);
+  for (const n of ['grant_days', 'extend', 'grant_until', 'suspend', 'reactivate', 'revoke']) assert.ok(names.includes(n), n);
+  const sp = d.actions.find((x) => x.action === 'suspend' && x.note === 'chargeback review');
+  assert.equal(JSON.parse(sp.previous_json).status, 'active'); assert.equal(JSON.parse(sp.new_json).status, 'suspended');
+});
+
+test('admin: search by e-mail, customer id and installation id; notes; devices, trial and payments visible', async () => {
+  const w = await world(); await w.seedPlans();
+  const s = await w.signup('find.me@example.com', 'phone-FIND-1');
+  const byMail = (await w.json(await w.req('GET', '/admin/api/search?q=find.me', { admin: true }))).customers;
+  assert.equal(byMail.length, 1);
+  assert.equal((await w.json(await w.req('GET', '/admin/api/search?q=' + s.account.id, { admin: true }))).customers.length, 1);
+  assert.equal((await w.json(await w.req('GET', '/admin/api/search?q=phone-FIND-1', { admin: true }))).customers.length, 1);
+  assert.equal((await w.json(await w.req('GET', '/admin/api/search?q=%25', { admin: true }))).customers.length, 0, 'wildcards are escaped');
+  await w.req('POST', `/admin/api/customers/${s.account.id}/note`, { admin: true, body: { note: 'called, will pay Friday' } });
+  const d = await w.json(await w.req('GET', '/admin/api/customers/' + s.account.id, { admin: true }));
+  assert.equal(d.installations.length, 1); assert.equal(d.trials.length, 1);
+  assert.ok(d.actions.some((x) => x.action === 'note' && x.note.includes('Friday')));
+});
+
+test('suspended/revoked entitlement blocks the trial fallback; expiry never deletes anything server-side', async () => {
+  const w = await world();
+  const g = await w.json(await w.req('POST', '/admin/api/grant', { admin: true, body: { email: 'c@example.com', mode: 'days', days: 5 } }));
+  const s = await w.signup('c@example.com');
+  w.now += 10 * DAY;
+  assert.equal((await refresh(w, s)).status, 'expired');
+  assert.equal(w.db.raw.prepare('SELECT COUNT(*) AS n FROM entitlements WHERE id = ?').get(g.entitlementId).n, 1);
+});

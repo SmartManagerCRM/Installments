@@ -1,0 +1,18 @@
+# Copy to wrangler.toml and fill in YOUR ids. Secrets are set with `wrangler secret put <NAME>` — never put them in this file.
+name = "smartmanager-activation"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "smartmanager-activation"
+database_id = "<your D1 database id>"
+
+[vars]
+PUBLIC_URL = "https://activation.example.com"
+MAIL_FROM = "SmartManager <no-reply@smartmanager.me>"
+DODO_ENV = "test"            # switch to "live" only after testing
+TRIAL_DAYS = "7"
+GRACE_DAYS = "7"
+DEFAULT_PRODUCT_ID = "smartmanager.installments"
+# Secrets (wrangler secret put): ENTITLEMENT_SIGNING_KEY, APP_SECRET, RESEND_API_KEY, DODO_API_KEY, DODO_WEBHOOK_SECRET, ADMIN_TOKENS

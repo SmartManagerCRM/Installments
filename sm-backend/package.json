@@ -1,0 +1,9 @@
+{
+  "name": "smartmanager-activation-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Accounts, trial, signed entitlements, payments (Dodo adapter) and admin activations for SmartManager Installments (Cloudflare Worker + D1, no dependencies)",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=22" }
+}
