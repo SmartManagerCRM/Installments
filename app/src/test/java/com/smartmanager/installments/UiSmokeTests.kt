@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.getBoundsInRoot
@@ -174,6 +175,7 @@ class UiFrenchPhoneTests : UiBase() {
         boot(411, 891)
         rule.onNodeWithText("Nouveau contrat").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Étape 1 sur 6", substring = true).assertIsDisplayed()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Élodie Martin").fetchSemanticsNodes().isNotEmpty() } // customer list loads asynchronously
         rule.onNodeWithText("Élodie Martin").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Suivant").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Étape 2 sur 6", substring = true).assertIsDisplayed()
