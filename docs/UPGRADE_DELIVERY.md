@@ -1,0 +1,44 @@
+# Upgrade delivery: accounts, trial, payments, activation admin, encrypted backups
+
+Everything below is in the repository. **Read "What is NOT done / needs you" first.**
+
+## What was built (and tested)
+| Area | Where | Tests |
+|---|---|---|
+| Backup format v2 (AES-256-GCM, random data key, recovery key, tamper detection) | `core/.../backup/BackupV2.kt` | `BackupV2Tests` (7) |
+| Local automatic backups (daily WorkManager + 10-min debounce after changes), history, rotation (keep 7), verification by read-back | `app/.../data/backup/*` | `BackupManagerTests` (7, Robolectric) |
+| Owner-chosen folder (Drive/Dropbox/OneDrive/USB… via the system folder picker, persisted URI permission, no passwords/tokens) | `SafFolderDestination` | file-based double only – **providers not tested** |
+| Safe restore: validate → consistency checks → **encrypted safety copy** → single transaction → all-or-nothing; v1 backups still restore | `BackupService` | `BackupManagerTests`, `BackupAndPersistenceTests` |
+| Signed entitlements (`SMI-ENT2`, ES256, bound to installation), offline policy, trial reminders, clock-rollback defence | `core/.../access/Access.kt` | `AccessPolicyTests`, `AccessEnvelopeTests` |
+| Backend: OTP accounts, server trial, entitlements, Dodo adapter, webhooks, admin API + page, audit log | `sm-backend/` | 21 backend tests (real SQL on SQLite) + Kotlin↔backend interop test |
+| App: Account & plan screen, upgrade, restore purchase, trial banners (ar/fr/en) | `app/.../data/access`, `ui/access` | `AccessRuntimeTests` |
+
+## Compatibility guarantees (verified by design + tests)
+* Legacy offline licenses are untouched: same files, same verifier, same activation screen. When a legacy license is valid the new system is never consulted; the new gate only appears when the legacy status is "not usable", and it offers "I have a license key".
+* With no backend configured (the default build) the new account/trial code is **off**, the manifest has **no INTERNET permission**, behaviour is identical to before (plus the new backup features).
+* No DB schema change (Room stays at v1; backup history is a separate JSON file).
+
+## What is NOT done / needs you (honest list)
+1. **Nothing is deployed.** No Worker, D1 database, Resend sender, Dodo account/webhook or DNS has been created. Follow `sm-backend/README.md`. The default APK therefore runs in "legacy + new backup" mode until you build with `activationUrl` and the real public key.
+2. **Existing smartmanager.me admin was not modified.** Its source is not available to me (Next.js app on Hostinger; only env var *names* were visible, no repository). The "Application Activations" screen ships as a standalone page at `/admin` of the new Worker (responsive, same functions: search, devices, entitlements, payments, trial, grant/extend/lifetime/30/90/custom/until, suspend/revoke/reactivate, notes, audit history). To embed it in the existing admin, call the `/admin/api/*` endpoints from that app (server-side, with an admin token) or link to `/admin`.
+3. **Dodo Payments was implemented from its public docs and tested only against fakes** (signature scheme, verification calls, event mapping). Run a test-mode purchase end-to-end before going live; confirm field names of the `payments`/`subscriptions` responses.
+4. **Cloud folders:** Drive/Dropbox/OneDrive behaviour of the Storage Access Framework differs per provider and app version; I could not test any of them. If a provider refuses writes the app reports "folder unavailable" and the local backup and manual export keep working.
+5. **No device testing.** All Android tests are JVM/Robolectric; nothing was run on a phone/emulator in this environment (CI install-test matrix covers installation only).
+6. **Trial abuse protection is best-effort:** keyed by an app-scoped random device key (hashed on the server). Reinstalling the app or changing the phone date does not restart it, but a factory reset, a different phone, or clearing app storage can obtain a new trial (signing in with an e-mail that already used one removes the extra days). A provisional 7-day *local* trial applies only while the phone has never reached the server.
+7. **Not implemented:** legacy-license claim/migration into accounts (legacy licenses keep working untouched; an admin can grant an account entitlement by e-mail manually), backup before schema migrations (there are no migrations yet; Room is v1), WhatsApp/e-mail notifications of backup failures (failures are shown in-app and in the history), account deletion endpoint for the new backend.
+8. Play edition (Google Play build) is unchanged and keeps Google Play Billing: external web checkout inside a Play-distributed app would violate Play policy.
+
+## Backup details
+* Backup = encrypted file `smartmanager-backup-YYYYMMDD-HHMMSS.smib`; header (format/app/schema version, product id, timestamp, table counts, checksum) readable, payload encrypted.
+* Local folder: `Documents/SmartManager Installments/Backups/` (Android 10+: MediaStore, no permission; Android 8–9: the app's own external folder). After an **uninstall** Android 10+ hides these files from the new install: restore through "Choose backup file".
+* **Recovery key** is generated on the phone, stored only sealed by the Android Keystore, shown once for the owner to save, never sent to any server. Lost key + lost phone = backups unreadable (by design).
+* Signing in never connects cloud backup and vice-versa; entitlements and backups are independent.
+
+## Environment variables / build inputs
+Backend: see `sm-backend/README.md`. App build: `activationUrl` / `SMI_ACTIVATION_URL`, `activationProductId`, public key file `app/src/main/res/raw/activation_public_key.pem`.
+
+## Android permission / SDK changes
+`INTERNET` declared only when `activationUrl` is set (or Play edition). New libs: WorkManager 2.9.1, DocumentFile 1.0.1. SDK levels unchanged (min 26, target 36).
+
+## Admin instructions
+Open `https://<worker>/admin`, sign in with your admin token. Search by e-mail / customer id / installation id → open customer → entitlements, devices, trial, payments, history. Manual activation: enter the customer's e-mail, choose Lifetime / 30 / 90 / custom days / until date / extend; the customer gets it as soon as they sign in with that e-mail (identity must be verified by e-mail code first). Every action asks for / stores a note and is written to the audit log with admin id, previous and new state.
