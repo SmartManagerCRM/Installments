@@ -42,3 +42,7 @@ Backend: see `sm-backend/README.md`. App build: `activationUrl` / `SMI_ACTIVATIO
 
 ## Admin instructions
 Open `https://<worker>/admin`, sign in with your admin token. Search by e-mail / customer id / installation id → open customer → entitlements, devices, trial, payments, history. Manual activation: enter the customer's e-mail, choose Lifetime / 30 / 90 / custom days / until date / extend; the customer gets it as soon as they sign in with that e-mail (identity must be verified by e-mail code first). Every action asks for / stores a note and is written to the audit log with admin id, previous and new state.
+
+## Cloudflare state (done during this session)
+* D1 database `smartmanager-activation` (id `c17cb90a-7661-4da6-b0bc-674ab4071a39`) created and `schema.sql` applied. No existing database or Worker was touched.
+* The Worker itself is **not deployed** and no secrets are set (the available tools cannot upload Workers or set secrets). From `sm-backend/`: copy `wrangler.toml.example` to `wrangler.toml`, run `wrangler deploy`, then `wrangler secret put` for ENTITLEMENT_SIGNING_KEY, APP_SECRET, RESEND_API_KEY, DODO_API_KEY, DODO_WEBHOOK_SECRET, ADMIN_TOKENS.

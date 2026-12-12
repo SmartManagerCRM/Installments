@@ -6,7 +6,7 @@ compatibility_date = "2025-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "smartmanager-activation"
-database_id = "<your D1 database id>"
+database_id = "c17cb90a-7661-4da6-b0bc-674ab4071a39"  # created in your Cloudflare account; schema already applied
 
 [vars]
 PUBLIC_URL = "https://activation.example.com"
