@@ -52,7 +52,6 @@ android {
         val activationUrl = buildValue("activationUrl", "SMI_ACTIVATION_URL")
         buildConfigField("String", "ACTIVATION_URL", quoted(activationUrl))
         buildConfigField("String", "ACTIVATION_PRODUCT_ID", quoted(buildValue("activationProductId", "SMI_ACTIVATION_PRODUCT_ID").ifEmpty { "smartmanager.installments" }))
-        manifestPlaceholders["internetNode"] = if (activationUrl.isNotBlank() || playEdition) "merge" else "remove"
     }
 
     // Only Arabic, French and English resources are shipped (smaller APK, no stray translations from libraries).
@@ -152,6 +151,7 @@ ksp {
 }
 
 dependencies {
+    if (buildValue("activationUrl", "SMI_ACTIVATION_URL").isNotBlank()) implementation(project(":netperm")) // INTERNET only when the backend is configured
     implementation(project(":core"))
     if (playEdition) {
         implementation(project(":billing"))  // Google Play Billing + entitlement (adds the INTERNET permission for the verification backend)
