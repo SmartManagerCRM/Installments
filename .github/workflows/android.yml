@@ -117,6 +117,20 @@ jobs:
           ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
           cp app/build/outputs/bundle/release/app-release.aab customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab
           echo "built customer build with key $(sha256sum $KEY | cut -c1-16)"
+      - name: Sign the customer APK with YOUR app key (only when the GitHub secrets exist)
+        env:
+          SMI_APP_KEY_FILE: ${{ secrets.SMI_APP_KEY_FILE }}
+          SMI_APP_KEY_PASS: ${{ secrets.SMI_APP_KEY_PASSPHRASE }}
+        run: |
+          set +e
+          if [ -z "$SMI_APP_KEY_FILE" ] || [ -z "$SMI_APP_KEY_PASS" ]; then echo "No app-key secrets set - customer APK stays unsigned."; exit 0; fi
+          if [ ! -f customer/SmartManagerInstallments-customer-UNSIGNED.apk ]; then echo "No customer APK built."; exit 0; fi
+          printf '%s' "$SMI_APP_KEY_FILE" > "$RUNNER_TEMP/app.smiapp"
+          node license-manager/tools/sign-apk.js --in customer/SmartManagerInstallments-customer-UNSIGNED.apk --out customer/SmartManagerInstallments-customer-SIGNED.apk --key "$RUNNER_TEMP/app.smiapp"
+          rc=$?; rm -f "$RUNNER_TEMP/app.smiapp"
+          if [ $rc -ne 0 ]; then echo "Signing failed (wrong passphrase or key file?) - customer APK stays unsigned."; rm -f customer/SmartManagerInstallments-customer-SIGNED.apk; exit 0; fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs customer/SmartManagerInstallments-customer-SIGNED.apk | grep -E "^(Verifies|Signer #1 certificate SHA-256)" || { echo "apksigner verify FAILED"; rm -f customer/SmartManagerInstallments-customer-SIGNED.apk; }
       - name: Publish build outputs to the ci-artifacts branch
         if: github.event_name == 'push'
         run: |
@@ -124,7 +138,7 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk /tmp/out/SmartManagerInstallments-debug.apk
           cp -r app/build/screenshots/. /tmp/out/screenshots/ 2>/dev/null || true
           cp app/build/APK_CHECK.txt /tmp/out/APK_CHECK.txt 2>/dev/null || true
-          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab /tmp/out/ 2>/dev/null || true
+          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk customer/SmartManagerInstallments-customer-SIGNED.apk customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab /tmp/out/ 2>/dev/null || true
           cp -r app/schemas/. /tmp/out/schemas/ 2>/dev/null || true
           python3 - <<'PY' > /tmp/out/TEST_SUMMARY.txt
           import glob, re
