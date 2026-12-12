@@ -123,14 +123,19 @@ jobs:
           SMI_APP_KEY_PASS: ${{ secrets.SMI_APP_KEY_PASSPHRASE }}
         run: |
           set +e
-          if [ -z "$SMI_APP_KEY_FILE" ] || [ -z "$SMI_APP_KEY_PASS" ]; then echo "No app-key secrets set - customer APK stays unsigned."; exit 0; fi
-          if [ ! -f customer/SmartManagerInstallments-customer-UNSIGNED.apk ]; then echo "No customer APK built."; exit 0; fi
+          mkdir -p customer; ST=customer/SIGNING_STATUS.txt
+          [ -n "$SMI_APP_KEY_FILE" ] && echo "SMI_APP_KEY_FILE: present (${#SMI_APP_KEY_FILE} chars)" > $ST || echo "SMI_APP_KEY_FILE: MISSING or empty" > $ST
+          [ -n "$SMI_APP_KEY_PASS" ] && echo "SMI_APP_KEY_PASSPHRASE: present" >> $ST || echo "SMI_APP_KEY_PASSPHRASE: MISSING or empty" >> $ST
+          if [ -z "$SMI_APP_KEY_FILE" ] || [ -z "$SMI_APP_KEY_PASS" ]; then echo "result: not signed (secrets not visible to this workflow run)" >> $ST; exit 0; fi
+          if [ ! -f customer/SmartManagerInstallments-customer-UNSIGNED.apk ]; then echo "result: not signed (no customer APK built)" >> $ST; exit 0; fi
           printf '%s' "$SMI_APP_KEY_FILE" > "$RUNNER_TEMP/app.smiapp"
-          node license-manager/tools/sign-apk.js --in customer/SmartManagerInstallments-customer-UNSIGNED.apk --out customer/SmartManagerInstallments-customer-SIGNED.apk --key "$RUNNER_TEMP/app.smiapp"
+          node license-manager/tools/sign-apk.js --in customer/SmartManagerInstallments-customer-UNSIGNED.apk --out customer/SmartManagerInstallments-customer-SIGNED.apk --key "$RUNNER_TEMP/app.smiapp" > "$RUNNER_TEMP/sign.txt" 2>&1
           rc=$?; rm -f "$RUNNER_TEMP/app.smiapp"
-          if [ $rc -ne 0 ]; then echo "Signing failed (wrong passphrase or key file?) - customer APK stays unsigned."; rm -f customer/SmartManagerInstallments-customer-SIGNED.apk; exit 0; fi
+          if [ $rc -ne 0 ]; then echo "result: not signed - $(grep -m1 ERROR "$RUNNER_TEMP/sign.txt")" >> $ST; rm -f customer/SmartManagerInstallments-customer-SIGNED.apk; exit 0; fi
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs customer/SmartManagerInstallments-customer-SIGNED.apk | grep -E "^(Verifies|Signer #1 certificate SHA-256)" || { echo "apksigner verify FAILED"; rm -f customer/SmartManagerInstallments-customer-SIGNED.apk; }
+          "$BT/apksigner" verify --print-certs customer/SmartManagerInstallments-customer-SIGNED.apk > "$RUNNER_TEMP/verify.txt" 2>&1
+          if grep -q "^Verifies" "$RUNNER_TEMP/verify.txt"; then echo "result: SIGNED and verified" >> $ST; grep -E "certificate SHA-256" "$RUNNER_TEMP/verify.txt" | head -1 >> $ST
+          else echo "result: not signed - apksigner verification failed" >> $ST; rm -f customer/SmartManagerInstallments-customer-SIGNED.apk; fi
       - name: Publish build outputs to the ci-artifacts branch
         if: github.event_name == 'push'
         run: |
@@ -138,7 +143,7 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk /tmp/out/SmartManagerInstallments-debug.apk
           cp -r app/build/screenshots/. /tmp/out/screenshots/ 2>/dev/null || true
           cp app/build/APK_CHECK.txt /tmp/out/APK_CHECK.txt 2>/dev/null || true
-          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk customer/SmartManagerInstallments-customer-SIGNED.apk customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab /tmp/out/ 2>/dev/null || true
+          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk customer/SmartManagerInstallments-customer-SIGNED.apk customer/SIGNING_STATUS.txt customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab /tmp/out/ 2>/dev/null || true
           cp -r app/schemas/. /tmp/out/schemas/ 2>/dev/null || true
           python3 - <<'PY' > /tmp/out/TEST_SUMMARY.txt
           import glob, re
