@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Intentionally NO android.permission.INTERNET: the app is fully offline and cannot transmit data by itself.
-         WhatsApp / sharing open other apps through intents chosen by the retailer. -->
+    <!-- The app is fully offline. INTERNET is declared ONLY when an account/activation backend URL is configured at build time
+         (activationUrl / SMI_ACTIVATION_URL); otherwise this line is removed from the merged manifest and the app cannot transmit data.
+         Business data is never sent anywhere either way. WhatsApp / sharing open other apps through intents chosen by the retailer. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="${internetNode}" />
 
     <queries>
         <package android:name="com.whatsapp" />

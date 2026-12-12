@@ -1,0 +1,218 @@
+package com.smartmanager.installments.data.access
+
+import android.util.Base64
+import com.smartmanager.installments.core.access.AccessApi
+import com.smartmanager.installments.core.access.AccessApiError
+import com.smartmanager.installments.core.access.AccessDecision
+import com.smartmanager.installments.core.access.AccessEntitlement
+import com.smartmanager.installments.core.access.AccessEnvelope
+import com.smartmanager.installments.core.access.AccessPolicy
+import com.smartmanager.installments.core.access.AccessResult
+import com.smartmanager.installments.core.access.AccessState
+import com.smartmanager.installments.core.access.AccessVerify
+import com.smartmanager.installments.core.access.PlanInfo
+import com.smartmanager.installments.core.access.Reminder
+import com.smartmanager.installments.core.licensing.PublicKeyRing
+import com.smartmanager.installments.data.repo.SecretStore
+import com.smartmanager.installments.util.AppClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.launch
+import java.security.SecureRandom
+
+enum class AccessMessage { CODE_SENT, SIGNED_IN, SIGNED_OUT, CODE_INVALID, BAD_EMAIL, TOO_SOON, NETWORK, PAYMENT_CONFIRMED, PAYMENT_PENDING, PAYMENT_FAILED, RESTORED, NOT_SIGNED_IN, PAYMENTS_UNAVAILABLE, EMAIL_UNAVAILABLE, ERROR }
+
+data class AccessUi(
+    val ready: Boolean = false,
+    val decision: AccessDecision = AccessPolicy.decide(null, 0, null),
+    val entitlement: AccessEntitlement? = null,
+    /** Local fallback trial used only until the first successful registration with the server (offline-first). */
+    val provisional: Boolean = false,
+    val email: String? = null,
+    val busy: Boolean = false,
+    val codeSent: Boolean = false,
+    val plans: List<PlanInfo> = emptyList(),
+    val message: AccessMessage? = null,
+    val pendingPayment: String? = null,
+)
+
+/**
+ * Account / trial / entitlement logic of the DIRECT edition (only created when a backend URL is configured).
+ *
+ *  - Business data never leaves the phone: the only data sent is installation id, a random device key, app version, e-mail (sign-in).
+ *  - The legacy offline license is NOT handled here and is never touched; the UI consults it first.
+ *  - Access never blocks viewing/exporting data: "not granted" only makes the app read-only (via the write guard).
+ */
+class AccessRuntime(
+    private val api: AccessApi,
+    private val secrets: SecretStore,
+    private val clock: AppClock,
+    private val keyRing: PublicKeyRing,
+    private val productId: String,
+    private val appVersion: String,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val provisionalDays: Int = 7,
+) {
+    private val _state = MutableStateFlow(AccessUi())
+    val state: StateFlow<AccessUi> = _state.asStateFlow()
+    val granted: StateFlow<Boolean> = state.map { it.decision.granted }.stateIn(scope, SharingStarted.Eagerly, false)
+
+    private val installationId: String by lazy { secrets.get(K_INST) ?: ("inst-" + randomId(12)).also { secrets.put(K_INST, it) } }
+    private val deviceKey: String by lazy { secrets.get(K_KEY) ?: ("dk-" + randomId(24)).also { secrets.put(K_KEY, it) } }
+    private var lastSync = 0L
+
+    init {
+        scope.launch {
+            if (secrets.get(K_FIRST) == null) secrets.put(K_FIRST, clock.nowMillis().toString())
+            recompute(ready = true)
+            sync(force = true)
+            while (true) { delay(60_000); recompute() } // a trial can end while the app is open
+        }
+    }
+
+    private fun randomId(bytes: Int) = Base64.encodeToString(ByteArray(bytes).also { SecureRandom().nextBytes(it) }, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+
+    private fun cached(): AccessEntitlement? = secrets.get(K_ENT)?.let { (AccessEnvelope.verify(it, keyRing, productId, installationId) as? AccessVerify.Ok)?.entitlement }
+
+    private fun provisionalEntitlement(): AccessEntitlement {
+        val first = secrets.get(K_FIRST)?.toLongOrNull() ?: clock.nowMillis()
+        return AccessEntitlement("provisional", productId, installationId, null, "trial", "active", first, first + provisionalDays * 86_400_000L, 0, "provisional", first)
+    }
+
+    private fun recompute(ready: Boolean = _state.value.ready) {
+        val now = clock.nowMillis()
+        val last = secrets.get(K_SEEN)?.toLongOrNull()
+        val real = cached()
+        val ent = real ?: provisionalEntitlement()
+        val d = AccessPolicy.decide(ent, now, last)
+        secrets.put(K_SEEN, maxOf(now, last ?: 0L).toString())
+        _state.value = _state.value.copy(ready = ready, decision = d, entitlement = real, provisional = real == null, email = secrets.get(K_EMAIL))
+    }
+
+    private fun accept(e: AccessEntitlement, raw: String) { secrets.put(K_ENT, raw); recompute() }
+
+    /** Registers (first call starts the server-side trial) or refreshes the signed entitlement. Safe offline: failures change nothing. */
+    suspend fun sync(force: Boolean = false) {
+        if (!api.configured) return
+        val now = clock.nowMillis()
+        if (!force && now - lastSync < 15 * 60_000) return
+        lastSync = now
+        when (val r = api.register(installationId, deviceKey, appVersion)) {
+            is AccessResult.Ok -> accept(r.value.first, r.value.second)
+            is AccessResult.Err -> {}
+        }
+        if (_state.value.plans.isEmpty()) (api.plans() as? AccessResult.Ok)?.let { _state.value = _state.value.copy(plans = it.value) }
+    }
+
+    fun onResume() {
+        scope.launch {
+            recompute()
+            val pending = _state.value.pendingPayment
+            if (pending != null) pollPayment(pending, attempts = 1) else sync()
+        }
+    }
+
+    private fun say(m: AccessMessage?) { _state.value = _state.value.copy(message = m) }
+    fun dismissMessage() = say(null)
+    private fun busy(b: Boolean) { _state.value = _state.value.copy(busy = b) }
+
+    private fun mapError(e: AccessApiError) = when (e) {
+        AccessApiError.NETWORK -> AccessMessage.NETWORK
+        AccessApiError.INVALID_CODE -> AccessMessage.CODE_INVALID
+        AccessApiError.BAD_EMAIL -> AccessMessage.BAD_EMAIL
+        AccessApiError.TOO_SOON, AccessApiError.RATE_LIMITED -> AccessMessage.TOO_SOON
+        AccessApiError.PAYMENTS_NOT_CONFIGURED -> AccessMessage.PAYMENTS_UNAVAILABLE
+        AccessApiError.EMAIL_NOT_CONFIGURED -> AccessMessage.EMAIL_UNAVAILABLE
+        AccessApiError.UNAUTHORIZED -> AccessMessage.NOT_SIGNED_IN
+        else -> AccessMessage.ERROR
+    }
+
+    fun requestCode(email: String) = scope.launch {
+        busy(true)
+        when (val r = api.requestCode(email.trim())) {
+            is AccessResult.Ok -> _state.value = _state.value.copy(codeSent = true, message = AccessMessage.CODE_SENT)
+            is AccessResult.Err -> say(mapError(r.error))
+        }
+        busy(false)
+    }
+
+    fun verifyCode(email: String, code: String) = scope.launch {
+        busy(true)
+        when (val r = api.verifyCode(email.trim(), code.trim(), installationId, deviceKey)) {
+            is AccessResult.Ok -> {
+                secrets.put(K_TOKEN, r.value.token); secrets.put(K_EMAIL, r.value.email)
+                // Signing in only attaches the purchase side; local business data is never touched or replaced.
+                _state.value = _state.value.copy(codeSent = false, message = AccessMessage.SIGNED_IN)
+                sync(force = true)
+            }
+            is AccessResult.Err -> say(mapError(r.error))
+        }
+        busy(false)
+    }
+
+    fun cancelCode() { _state.value = _state.value.copy(codeSent = false) }
+
+    fun signOut() = scope.launch {
+        secrets.get(K_TOKEN)?.let { api.signOut(it) }
+        secrets.put(K_TOKEN, ""); secrets.put(K_EMAIL, "")
+        recompute(); say(AccessMessage.SIGNED_OUT)
+    }
+
+    private fun token(): String? = secrets.get(K_TOKEN)?.takeIf { it.isNotEmpty() }
+
+    /** Hosted checkout in the external browser. [openUrl] is called with the provider's https URL; returning from the browser activates nothing. */
+    fun upgrade(planId: String, openUrl: (String) -> Unit) = scope.launch {
+        val t = token() ?: run { say(AccessMessage.NOT_SIGNED_IN); return@launch }
+        busy(true)
+        when (val r = api.checkout(t, planId)) {
+            is AccessResult.Ok -> { _state.value = _state.value.copy(pendingPayment = r.value.paymentRef, message = AccessMessage.PAYMENT_PENDING); openUrl(r.value.checkoutUrl) }
+            is AccessResult.Err -> say(mapError(r.error))
+        }
+        busy(false)
+        _state.value.pendingPayment?.let { pollPayment(it, attempts = 24) }
+    }
+
+    private suspend fun pollPayment(ref: String, attempts: Int) {
+        val t = token() ?: return
+        repeat(attempts) { i ->
+            when (val r = api.paymentStatus(t, ref)) {
+                is AccessResult.Ok -> when (r.value) {
+                    "succeeded" -> { _state.value = _state.value.copy(pendingPayment = null); sync(force = true); say(AccessMessage.PAYMENT_CONFIRMED); return }
+                    "failed" -> { _state.value = _state.value.copy(pendingPayment = null); say(AccessMessage.PAYMENT_FAILED); return }
+                }
+                is AccessResult.Err -> {}
+            }
+            if (i < attempts - 1) delay(5_000)
+        }
+    }
+
+    /** Restore PURCHASE (entitlements of the verified account). Never restores business data: that is Backup & Restore. */
+    fun restorePurchase() = scope.launch {
+        val t = token() ?: run { say(AccessMessage.NOT_SIGNED_IN); return@launch }
+        busy(true)
+        when (val r = api.restorePurchase(t, installationId)) {
+            is AccessResult.Ok -> { accept(r.value.first, r.value.second); say(AccessMessage.RESTORED) }
+            is AccessResult.Err -> say(mapError(r.error))
+        }
+        busy(false)
+    }
+
+    val reminder: Reminder get() = _state.value.decision.reminder
+    val signedIn: Boolean get() = token() != null
+
+    private companion object {
+        const val K_INST = "acc.inst"; const val K_KEY = "acc.devkey"; const val K_ENT = "acc.ent"; const val K_TOKEN = "acc.token"
+        const val K_EMAIL = "acc.email"; const val K_SEEN = "acc.seen"; const val K_FIRST = "acc.first"
+    }
+}
+
+/** Explains in the UI why access is limited. */
+fun AccessState.limited(): Boolean = this == AccessState.EXPIRED || this == AccessState.SUSPENDED || this == AccessState.REVOKED || this == AccessState.NONE

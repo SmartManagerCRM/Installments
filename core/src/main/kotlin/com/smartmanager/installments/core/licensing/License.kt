@@ -65,6 +65,7 @@ data class LicenseCheck(
 
 class PublicKeyRing(private val keys: Map<String, PublicKey>) {
     fun find(keyId: String): PublicKey? = keys[keyId]
+    fun isEmpty(): Boolean = keys.isEmpty()
 
     companion object {
         fun keyIdOf(spkiDer: ByteArray): String =

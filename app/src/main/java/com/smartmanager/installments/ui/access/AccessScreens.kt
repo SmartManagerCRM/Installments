@@ -1,0 +1,185 @@
+package com.smartmanager.installments.ui.access
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.smartmanager.installments.R
+import com.smartmanager.installments.core.access.AccessState
+import com.smartmanager.installments.core.access.PlanInfo
+import com.smartmanager.installments.core.access.Reminder
+import com.smartmanager.installments.data.access.AccessMessage
+import com.smartmanager.installments.data.access.AccessRuntime
+import com.smartmanager.installments.data.access.AccessUi
+import com.smartmanager.installments.ui.components.ContentColumn
+import com.smartmanager.installments.ui.components.ErrorBanner
+import com.smartmanager.installments.ui.components.Field
+import com.smartmanager.installments.ui.components.InfoBanner
+import com.smartmanager.installments.ui.components.LocalFmt
+import com.smartmanager.installments.ui.components.PrimaryButton
+import com.smartmanager.installments.ui.components.SecondaryButton
+import com.smartmanager.installments.ui.components.SectionTitle
+import com.smartmanager.installments.ui.theme.Brand
+import java.util.Locale
+
+@Composable
+private fun messageText(m: AccessMessage?): String? = m?.let {
+    stringResource(when (it) {
+        AccessMessage.CODE_SENT -> R.string.acc_msg_code_sent
+        AccessMessage.SIGNED_IN -> R.string.acc_msg_signed_in
+        AccessMessage.SIGNED_OUT -> R.string.acc_msg_signed_out
+        AccessMessage.CODE_INVALID -> R.string.acc_msg_code_invalid
+        AccessMessage.BAD_EMAIL -> R.string.acc_msg_bad_email
+        AccessMessage.TOO_SOON -> R.string.acc_msg_too_soon
+        AccessMessage.NETWORK -> R.string.acc_msg_network
+        AccessMessage.PAYMENT_CONFIRMED -> R.string.acc_msg_paid
+        AccessMessage.PAYMENT_PENDING -> R.string.acc_msg_pending
+        AccessMessage.PAYMENT_FAILED -> R.string.acc_msg_pay_failed
+        AccessMessage.RESTORED -> R.string.acc_msg_restored
+        AccessMessage.NOT_SIGNED_IN -> R.string.acc_msg_need_signin
+        AccessMessage.PAYMENTS_UNAVAILABLE -> R.string.acc_msg_pay_unavailable
+        AccessMessage.EMAIL_UNAVAILABLE -> R.string.acc_msg_mail_unavailable
+        AccessMessage.ERROR -> R.string.acc_msg_error
+    })
+}
+
+private fun openBrowser(ctx: Context, url: String) {
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+@Composable
+private fun planLabel(p: PlanInfo) = "${p.name} — ${String.format(Locale.US, "%.2f", p.priceMinor / 100.0)} ${p.currency}"
+
+@Composable
+private fun statusText(s: AccessUi): String {
+    val d = s.decision
+    val date = d.expiresAtMs?.let { LocalFmt.current.dateTime(it) } ?: ""
+    return when (d.state) {
+        AccessState.TRIAL -> stringResource(R.string.acc_status_trial, d.daysLeft ?: 0, date)
+        AccessState.FULL -> if (d.expiresAtMs == null) stringResource(R.string.acc_status_lifetime) else stringResource(R.string.acc_status_active_until, date)
+        AccessState.GRACE -> stringResource(R.string.acc_status_grace)
+        AccessState.EXPIRED -> stringResource(R.string.acc_status_expired)
+        AccessState.SUSPENDED -> stringResource(R.string.acc_status_suspended)
+        AccessState.REVOKED -> stringResource(R.string.acc_status_revoked)
+        AccessState.NONE -> stringResource(R.string.acc_status_none)
+    }
+}
+
+/** Account & plan: status, optional sign-in (e-mail code), upgrade, restore purchase. Independent from Backup & Restore. */
+@Composable
+fun AccountPlanSection(access: AccessRuntime) {
+    val s by access.state.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    var email by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    ContentColumn {
+        InfoBanner(stringResource(R.string.acc_explain), Brand.Navy, Brand.BlueSoft)
+        messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) }
+        SectionTitle(stringResource(R.string.acc_plan))
+        Text(statusText(s))
+        if (s.provisional) Text(stringResource(R.string.acc_provisional), color = Brand.Muted)
+
+        SectionTitle(stringResource(R.string.acc_account))
+        if (s.email != null) {
+            Text(stringResource(R.string.acc_signed_in_as, s.email!!))
+            SecondaryButton(stringResource(R.string.acc_sign_out), { access.signOut() }, enabled = !s.busy)
+            Text(stringResource(R.string.acc_signout_keeps_data), color = Brand.Muted)
+        } else {
+            Text(stringResource(R.string.acc_optional))
+            Field(email, { email = it }, stringResource(R.string.acc_email), keyboard = androidx.compose.ui.text.input.KeyboardType.Email)
+            if (!s.codeSent) PrimaryButton(stringResource(R.string.acc_send_code), { access.requestCode(email) }, enabled = !s.busy && email.contains('@'))
+            else {
+                Field(code, { code = it }, stringResource(R.string.acc_code), keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword)
+                PrimaryButton(stringResource(R.string.acc_verify), { access.verifyCode(email, code) }, enabled = !s.busy && code.length == 6)
+                SecondaryButton(stringResource(R.string.cancel), { access.cancelCode() })
+            }
+        }
+
+        SectionTitle(stringResource(R.string.acc_upgrade))
+        if (s.plans.isEmpty()) Text(stringResource(R.string.acc_no_plans), color = Brand.Muted)
+        s.plans.forEach { p -> PrimaryButton(planLabel(p), { access.upgrade(p.id) { openBrowser(ctx, it) } }, enabled = !s.busy, orange = true) }
+        Text(stringResource(R.string.acc_checkout_note), color = Brand.Muted)
+        SecondaryButton(stringResource(R.string.acc_restore_purchase), { access.restorePurchase() }, enabled = !s.busy)
+        Text(stringResource(R.string.acc_restore_note), color = Brand.Muted)
+    }
+}
+
+/** Reminders at 3 days, 1 day and after expiry; tapping goes to the plan screen. */
+@Composable
+fun AccessBanner(s: AccessUi, onClick: () -> Unit) {
+    val (text, soft, fg) = when (s.decision.reminder) {
+        Reminder.THREE_DAYS -> Triple(stringResource(R.string.acc_rem_3, s.decision.daysLeft ?: 3), Brand.OrangeSoft, Color(0xFF7A4300))
+        Reminder.ONE_DAY -> Triple(stringResource(R.string.acc_rem_1), Brand.OrangeSoft, Color(0xFF7A4300))
+        Reminder.EXPIRED -> Triple(stringResource(R.string.acc_rem_expired), Brand.RedSoft, Brand.Red)
+        Reminder.NONE -> if (s.decision.state == AccessState.GRACE) Triple(stringResource(R.string.acc_status_grace), Brand.OrangeSoft, Color(0xFF7A4300)) else return
+    }
+    Box(Modifier.fillMaxWidth().background(soft).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text(text, color = fg, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/**
+ * Used only when the legacy offline license does NOT grant access. Granted (trial / paid) -> normal app with reminders.
+ * Not granted -> upgrade screen; the owner can still continue read-only (data viewable + exportable) or activate with a license key.
+ */
+@Composable
+fun AccessGate(access: AccessRuntime, onLegacyActivation: () -> Unit, shell: @Composable () -> Unit) {
+    val s by access.state.collectAsStateWithLifecycle()
+    var readOnlyChosen by rememberSaveable { mutableStateOf(false) }
+    var showPlan by rememberSaveable { mutableStateOf(false) }
+    when {
+        !s.ready -> Box(Modifier.fillMaxSize())
+        showPlan -> androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = Brand.Background) {
+            Column(Modifier.safeDrawingPadding()) {
+                SecondaryButton(stringResource(R.string.back), { showPlan = false }, Modifier.padding(16.dp))
+                AccountPlanSection(access)
+            }
+        }
+        s.decision.granted -> Column(Modifier.fillMaxSize()) {
+            AccessBanner(s) { showPlan = true }
+            if (s.decision.reminder != Reminder.NONE) SecondaryButton(stringResource(R.string.acc_manage_plan), { showPlan = true }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            Box(Modifier.weight(1f)) { shell() }
+        }
+        readOnlyChosen -> Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().background(Brand.RedSoft).padding(horizontal = 16.dp, vertical = 10.dp)) { Text(stringResource(R.string.acc_rem_expired), color = Brand.Red, style = MaterialTheme.typography.bodySmall) }
+            SecondaryButton(stringResource(R.string.acc_manage_plan), { readOnlyChosen = false }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            Box(Modifier.weight(1f)) { shell() }
+        }
+        else -> androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = Brand.Background) {
+            Column(Modifier.safeDrawingPadding()) {
+                Spacer(Modifier.height(8.dp))
+                ErrorBanner(statusText(s))
+                Box(Modifier.weight(1f)) { AccountPlanSection(access) }
+                Column(Modifier.padding(16.dp)) {
+                    SecondaryButton(stringResource(R.string.acc_have_license_key), onLegacyActivation)
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryButton(stringResource(R.string.acc_continue_readonly), { readOnlyChosen = true })
+                    Text(stringResource(R.string.read_only_explain), color = Brand.Muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}

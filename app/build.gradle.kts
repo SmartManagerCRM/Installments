@@ -48,6 +48,11 @@ android {
         buildConfigField("String", "PLAY_BACKEND_URL", quoted(buildValue("playBackendUrl", "SMI_PLAY_BACKEND_URL")))
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(buildValue("googleWebClientId", "SMI_GOOGLE_WEB_CLIENT_ID")))
         buildConfigField("String", "PLAY_LICENSE_KEY", quoted(buildValue("playLicenseKey", "SMI_PLAY_LICENSE_KEY")))
+        // Optional account / trial / payment backend for the DIRECT edition (sm-backend). Blank = feature off, legacy licensing only, no INTERNET permission.
+        val activationUrl = buildValue("activationUrl", "SMI_ACTIVATION_URL")
+        buildConfigField("String", "ACTIVATION_URL", quoted(activationUrl))
+        buildConfigField("String", "ACTIVATION_PRODUCT_ID", quoted(buildValue("activationProductId", "SMI_ACTIVATION_PRODUCT_ID").ifEmpty { "smartmanager.installments" }))
+        manifestPlaceholders["internetNode"] = if (activationUrl.isNotBlank() || playEdition) "merge" else "remove"
     }
 
     // Only Arabic, French and English resources are shipped (smaller APK, no stray translations from libraries).

@@ -10,7 +10,9 @@ import com.smartmanager.installments.data.backup.BackupScheduler
 import com.smartmanager.installments.data.backup.BackupSecretStore
 import com.smartmanager.installments.data.backup.KeystoreBackupSecretStore
 import com.smartmanager.installments.data.backup.LocalDestination
+import com.smartmanager.installments.data.access.AccessFactory
 import com.smartmanager.installments.data.repo.BackupService
+import com.smartmanager.installments.data.repo.WriteGuard
 import java.io.File
 import com.smartmanager.installments.data.repo.CollectionRepository
 import com.smartmanager.installments.data.repo.CustomerRepository
@@ -44,7 +46,12 @@ class AppContainer(
     val license = LicenseManager(db, clock, secrets, keyRing, BuildConfig.VERSION_NAME)
     /** Null in the direct (offline license) edition; the Google Play subscription edition otherwise. See Edition.kt. */
     val edition: EditionRuntime? = EditionFactory.create(context)
-    private val writeGuard = edition?.writeGuard ?: license.writeGuard
+    /** Optional accounts + server trial + payments (direct edition). Null unless a backend URL AND its public key are built in. */
+    val access: com.smartmanager.installments.data.access.AccessRuntime? =
+        if (edition == null) AccessFactory.create(context, secrets, clock, license) else null
+    private val writeGuard = edition?.writeGuard
+        ?: access?.let { a -> WriteGuard { if (!a.granted.value) license.writeGuard.check() } }  // legacy license OR entitlement
+        ?: license.writeGuard
     val settings = SettingsRepository(db)
     val ledger = LedgerRepository(db, clock, writeGuard)
     val customers = CustomerRepository(db, clock, writeGuard)

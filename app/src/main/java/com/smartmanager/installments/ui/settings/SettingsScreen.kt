@@ -86,6 +86,7 @@ fun SettingsMenuScreen(onBack: () -> Unit, onSection: (String) -> Unit, onProduc
             MenuItem(Icons.Filled.Inventory, R.string.products_catalog, onProducts)
             MenuItem(Icons.Filled.Backup, R.string.backup_restore) { onSection("backup") }
             MenuItem(Icons.Filled.Language, R.string.language) { onSection("language") }
+            if (c.access != null) MenuItem(Icons.Filled.VerifiedUser, R.string.acc_title) { onSection("account") }
             MenuItem(Icons.Filled.Chat, R.string.reminder_templates) { onSection("templates") }
             val edition = c.edition
             if (edition != null) MenuItemText(Icons.Filled.VerifiedUser, edition.settingsTitle()) { onSection("license") }
@@ -114,7 +115,7 @@ private fun MenuItemText(icon: ImageVector, label: String, onClick: () -> Unit) 
 fun SettingsSectionScreen(section: String, onBack: () -> Unit) {
     val title = when (section) {
         "business" -> R.string.business_profile; "backup" -> R.string.backup_restore; "language" -> R.string.language
-        "templates" -> R.string.reminder_templates; "license" -> R.string.license_info; "demo" -> R.string.demo_data; else -> R.string.about
+        "templates" -> R.string.reminder_templates; "account" -> R.string.acc_title; "license" -> R.string.license_info; "demo" -> R.string.demo_data; else -> R.string.about
     }
     val edition = LocalContainer.current.edition
     Column {
@@ -122,6 +123,7 @@ fun SettingsSectionScreen(section: String, onBack: () -> Unit) {
         when (section) {
             "business" -> BusinessSection()
             "backup" -> BackupSection()
+            "account" -> LocalContainer.current.access?.let { com.smartmanager.installments.ui.access.AccountPlanSection(it) }
             "language" -> LanguageSection()
             "templates" -> TemplatesSection()
             "license" -> if (edition != null) edition.SettingsSection() else LicenseScreen()

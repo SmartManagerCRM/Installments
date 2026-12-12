@@ -52,6 +52,7 @@ import com.smartmanager.installments.data.repo.AppSettings
 import com.smartmanager.installments.ui.components.LocalContainer
 import com.smartmanager.installments.ui.components.LocalSnack
 import com.smartmanager.installments.ui.components.ProvideAppLocals
+import com.smartmanager.installments.ui.access.AccessGate
 import com.smartmanager.installments.ui.license.ActivationScreen
 import com.smartmanager.installments.ui.navigation.AppNavHost
 import com.smartmanager.installments.ui.navigation.Routes
@@ -75,13 +76,20 @@ fun AppRoot(container: AppContainer, windowSize: WindowSizeClass) {
     var readOnlyChosen by rememberSaveable { mutableStateOf(false) }
     val edition = container.edition
     val editionWrites by (edition?.writesAllowed ?: remember { MutableStateFlow(true) }).collectAsStateWithLifecycle()
+    val access = container.access
+    val accessGranted by (access?.granted ?: remember { MutableStateFlow(false) }).collectAsStateWithLifecycle()
+    var showLegacy by rememberSaveable { mutableStateOf(false) }
 
     SmartManagerTheme {
-        ProvideAppLocals(container, fmt, settings, readOnly = if (edition != null) !editionWrites else !lic.allowsWrites) {
+        ProvideAppLocals(container, fmt, settings, readOnly = if (edition != null) !editionWrites else !(lic.allowsWrites || accessGranted)) {
             CompositionLocalProvider(LocalSnack provides snack) {
                 when {
                     edition != null -> edition.Gate { MainShell(windowSize, snack, licenseBanner = false) }
                     !ready -> Box(Modifier.fillMaxSize())
+                    // Accounts/trial are optional and only exist when a backend is configured. The legacy offline license always wins and is never bypassed.
+                    lic.status in NOT_USABLE && access != null && !showLegacy ->
+                        AccessGate(access, onLegacyActivation = { showLegacy = true }) { MainShell(windowSize, snack, licenseBanner = false) }
+                    lic.status in NOT_USABLE && access != null -> ActivationScreen(onContinueReadOnly = { showLegacy = false })
                     lic.status in NOT_USABLE && !readOnlyChosen -> ActivationScreen(onContinueReadOnly = { readOnlyChosen = true })
                     else -> MainShell(windowSize, snack)
                 }
