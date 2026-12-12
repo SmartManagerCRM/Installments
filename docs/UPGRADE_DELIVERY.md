@@ -46,3 +46,6 @@ Open `https://<worker>/admin`, sign in with your admin token. Search by e-mail /
 ## Cloudflare state (done during this session)
 * D1 database `smartmanager-activation` (id `c17cb90a-7661-4da6-b0bc-674ab4071a39`) created and `schema.sql` applied. No existing database or Worker was touched.
 * The Worker itself is **not deployed** and no secrets are set (the available tools cannot upload Workers or set secrets). From `sm-backend/`: copy `wrangler.toml.example` to `wrangler.toml`, run `wrangler deploy`, then `wrangler secret put` for ENTITLEMENT_SIGNING_KEY, APP_SECRET, RESEND_API_KEY, DODO_API_KEY, DODO_WEBHOOK_SECRET, ADMIN_TOKENS.
+
+## Worker deployed
+`https://smartmanager-activation.smartmanagers.workers.dev` (Worker `smartmanager-activation`, D1 bound). Secrets set: ENTITLEMENT_SIGNING_KEY, APP_SECRET, ADMIN_TOKENS. **Still missing: RESEND_API_KEY (+ verified MAIL_FROM domain), DODO_API_KEY, DODO_WEBHOOK_SECRET, and plan rows.** Until then sign-in e-mails and checkout answer 503; trial registration and admin work. The matching public key is committed in `app/src/main/res/raw/activation_public_key.pem`. The app build does NOT use the backend yet: set `activationUrl` (app/play.properties or SMI_ACTIVATION_URL) to switch it on.

@@ -30,3 +30,4 @@ __pycache__/
 license-generator/dist/
 license-generator/build/
 *.spec.bak
+sm-backend/wrangler.toml
