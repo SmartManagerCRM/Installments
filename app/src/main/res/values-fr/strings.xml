@@ -331,9 +331,9 @@
     <string name="about">À propos</string>
     <string name="version_x" formatted="true">Version %1$s</string>
     <string name="about_offline">Fonctionne entièrement hors ligne. Vos données sont stockées uniquement sur ce téléphone ; rien n\'est envoyé.</string>
-    <string name="about_backup_notice">Il n\'y a PAS de sauvegarde automatique. Créez régulièrement une sauvegarde dans Paramètres → Sauvegarde.</string>
+    <string name="about_backup_notice">Des sauvegardes chiffrées automatiques s’exécutent sur ce téléphone. Enregistrez votre clé dans Paramètres → Sauvegarde.</string>
     <string name="backup_restore">Sauvegarde et restauration</string>
-    <string name="backup_explain">Une sauvegarde est un fichier contenant TOUTES vos données. Enregistrez-la où vous voulez (Drive, USB, ordinateur). Les sauvegardes ne sont pas automatiques et l\'application ne les envoie jamais.</string>
+    <string name="backup_explain">Une sauvegarde est un fichier chiffré contenant TOUTES vos données. Elle est indépendante de votre licence ou abonnement. Vos données ne sont jamais envoyées aux serveurs SmartManager.</string>
     <string name="create_backup">Créer une sauvegarde</string>
     <string name="backup_passphrase_optional">Mot de passe pour chiffrer la sauvegarde (facultatif)</string>
     <string name="backup_passphrase_warning">Si vous définissez un mot de passe et l\'oubliez, la sauvegarde sera IRRÉCUPÉRABLE.</string>
@@ -416,4 +416,32 @@
     <string name="err_has_history">Cet élément a un historique financier et ne peut pas être supprimé. Archivez-le.</string>
     <string name="err_nothing_to_settle">Rien à solder.</string>
     <string name="err_discount_invalid">La remise doit être inférieure au solde restant.</string>
+    <string name="backup_status">État de la sauvegarde</string>
+    <string name="backup_never">Aucune sauvegarde vérifiée. Touchez « Sauvegarder maintenant ».</string>
+    <string name="backup_last_ok">Dernière sauvegarde vérifiée : %1$s</string>
+    <string name="backup_last_failed">Dernière sauvegarde échouée (%1$s) : %2$s</string>
+    <string name="backup_now">Sauvegarder maintenant</string>
+    <string name="backup_recovery_key">Clé de récupération</string>
+    <string name="backup_key_explain">Les sauvegardes sont chiffrées. Cette clé est le SEUL moyen d’ouvrir une sauvegarde sur un nouveau téléphone. Elle n’est jamais envoyée à un serveur. Notez-la ou conservez-la en lieu sûr.</string>
+    <string name="backup_show_key">Afficher la clé de récupération</string>
+    <string name="backup_key_warning">Si vous perdez cette clé ET ce téléphone, personne ne pourra ouvrir vos sauvegardes, nous non plus.</string>
+    <string name="backup_key_saved">Je l’ai enregistrée</string>
+    <string name="backup_key_copy">Copier</string>
+    <string name="backup_key_confirm_first">Enregistrez d’abord votre clé de récupération, puis touchez à nouveau « Sauvegarder maintenant ».</string>
+    <string name="backup_auto_local">Sauvegarde automatique sur ce téléphone</string>
+    <string name="backup_auto_local_desc">Chaque jour et peu après les modifications. Garde les 7 dernières dans Documents/SmartManager Installments/Backups.</string>
+    <string name="backup_local_count">Sauvegardes trouvées sur ce téléphone : %1$d</string>
+    <string name="backup_cloud_folder">Sauvegarde vers un dossier de votre choix</string>
+    <string name="backup_folder_explain">Choisissez un dossier Google Drive, Dropbox, OneDrive, une clé USB ou toute autre application de stockage. L’application ne retient que le dossier, jamais votre mot de passe cloud. La connexion à SmartManager ne l’active pas.</string>
+    <string name="backup_folder_on">Un dossier est connecté. Sauvegardes trouvées : %1$d</string>
+    <string name="backup_folder_off">Aucun dossier connecté.</string>
+    <string name="backup_choose_folder">Choisir le dossier de sauvegarde</string>
+    <string name="backup_folder_disconnect">Déconnecter le dossier</string>
+    <string name="backup_folder_unavailable">Le dossier est indisponible ou l’autorisation a été retirée. Choisissez-le à nouveau.</string>
+    <string name="backup_export_copy">Enregistrer une copie dans un fichier</string>
+    <string name="backup_history">Historique des sauvegardes</string>
+    <string name="backup_history_empty">Aucune sauvegarde.</string>
+    <string name="restore_safety_note">Avant tout remplacement, une copie de sécurité chiffrée de vos données actuelles est créée. En cas d’échec, vos données actuelles restent intactes.</string>
+    <string name="backup_enter_key">Clé de récupération (ou mot de passe) de cette sauvegarde</string>
+    <string name="backup_use_phone_key">Utiliser la clé de ce téléphone</string>
 </resources>

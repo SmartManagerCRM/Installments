@@ -37,6 +37,7 @@ data class BackupHeader(
     val dbSchemaVersion: Int,
     val encrypted: Boolean,
     val tableCounts: Map<String, Int>,
+    val productId: String = "",
 )
 
 data class DecodedBackup(val header: BackupHeader, val tables: Map<String, JsonElement>)

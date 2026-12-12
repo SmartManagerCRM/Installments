@@ -331,9 +331,9 @@
     <string name="about">حول التطبيق</string>
     <string name="version_x" formatted="true">الإصدار %1$s</string>
     <string name="about_offline">يعمل بدون إنترنت بالكامل. بياناتك مخزّنة على هذا الهاتف فقط ولا يُرفع شيء.</string>
-    <string name="about_backup_notice">لا توجد نسخة احتياطية تلقائية. أنشئ نسخة احتياطية بانتظام من الإعدادات ← النسخ الاحتياطي.</string>
+    <string name="about_backup_notice">تعمل نسخ احتياطية مشفّرة تلقائيًا على هذا الهاتف. احفظ مفتاح الاسترداد من الإعدادات ← النسخ الاحتياطي.</string>
     <string name="backup_restore">النسخ الاحتياطي والاستعادة</string>
-    <string name="backup_explain">النسخة الاحتياطية ملف يحتوي على كل بيانات متجرك. احفظه في مكان تختاره (درايف، فلاشة، كمبيوتر). النسخ ليست تلقائية ولا يرفعها التطبيق أبداً.</string>
+    <string name="backup_explain">النسخة الاحتياطية ملف مشفّر يحتوي على كل بيانات عملك. وهي مستقلة عن ترخيصك أو اشتراكك. لا تُرسل بياناتك أبدًا إلى خوادم SmartManager.</string>
     <string name="create_backup">إنشاء نسخة احتياطية</string>
     <string name="backup_passphrase_optional">كلمة مرور لتشفير النسخة (اختياري)</string>
     <string name="backup_passphrase_warning">إذا وضعت كلمة مرور ونسيتها فلن يمكن استرجاع النسخة أبداً.</string>
@@ -416,4 +416,32 @@
     <string name="err_has_history">لهذا السجل تاريخ مالي ولا يمكن حذفه. قم بأرشفته بدلاً من ذلك.</string>
     <string name="err_nothing_to_settle">لا يوجد ما يُسدَّد.</string>
     <string name="err_discount_invalid">يجب أن يكون الخصم أقل من الرصيد المتبقي.</string>
+    <string name="backup_status">حالة النسخ الاحتياطي</string>
+    <string name="backup_never">لا توجد نسخة احتياطية موثّقة بعد. اضغط «انسخ الآن».</string>
+    <string name="backup_last_ok">آخر نسخة موثّقة: %1$s</string>
+    <string name="backup_last_failed">فشلت آخر نسخة (%1$s): %2$s</string>
+    <string name="backup_now">انسخ الآن</string>
+    <string name="backup_recovery_key">مفتاح الاسترداد</string>
+    <string name="backup_key_explain">النسخ الاحتياطية مشفّرة. هذا المفتاح هو الوسيلة الوحيدة لفتح النسخة على هاتف جديد. لا يُرسل إلى أي خادم. دوّنه أو احفظه في مكان آمن.</string>
+    <string name="backup_show_key">عرض مفتاح الاسترداد</string>
+    <string name="backup_key_warning">إذا فقدت هذا المفتاح وهذا الهاتف معًا فلن يتمكن أحد من فتح نسخك، ولا نحن.</string>
+    <string name="backup_key_saved">تم الحفظ</string>
+    <string name="backup_key_copy">نسخ</string>
+    <string name="backup_key_confirm_first">احفظ مفتاح الاسترداد أولًا ثم اضغط «انسخ الآن» مرة أخرى.</string>
+    <string name="backup_auto_local">نسخ احتياطي تلقائي على هذا الهاتف</string>
+    <string name="backup_auto_local_desc">يوميًا وبعد التعديلات بوقت قصير. يحتفظ بآخر 7 في Documents/SmartManager Installments/Backups.</string>
+    <string name="backup_local_count">النسخ الموجودة على هذا الهاتف: %1$d</string>
+    <string name="backup_cloud_folder">نسخ إلى مجلد تختاره</string>
+    <string name="backup_folder_explain">اختر مجلدًا من Google Drive أو Dropbox أو OneDrive أو فلاش USB أو أي تطبيق تخزين. يتذكّر التطبيق المجلد فقط ولا يطلب كلمة مرور السحابة أبدًا. تسجيل الدخول إلى SmartManager لا يفعّل هذا.</string>
+    <string name="backup_folder_on">المجلد متصل. النسخ الموجودة فيه: %1$d</string>
+    <string name="backup_folder_off">لا يوجد مجلد متصل.</string>
+    <string name="backup_choose_folder">اختيار مجلد النسخ</string>
+    <string name="backup_folder_disconnect">فصل المجلد</string>
+    <string name="backup_folder_unavailable">المجلد غير متاح أو أُلغيت الصلاحية. اختر المجلد من جديد.</string>
+    <string name="backup_export_copy">حفظ نسخة كملف</string>
+    <string name="backup_history">سجل النسخ الاحتياطي</string>
+    <string name="backup_history_empty">لا توجد نسخ بعد.</string>
+    <string name="restore_safety_note">قبل استبدال أي شيء تُنشأ نسخة أمان مشفّرة من بياناتك الحالية. وإذا فشل أي شيء تبقى بياناتك الحالية كما هي.</string>
+    <string name="backup_enter_key">مفتاح الاسترداد (أو كلمة المرور) لهذه النسخة</string>
+    <string name="backup_use_phone_key">استخدام مفتاح هذا الهاتف</string>
 </resources>

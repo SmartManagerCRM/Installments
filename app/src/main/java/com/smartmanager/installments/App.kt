@@ -4,7 +4,14 @@ import android.app.Application
 import android.content.Context
 import com.smartmanager.installments.core.licensing.PublicKeyRing
 import com.smartmanager.installments.data.db.AppDatabase
+import com.smartmanager.installments.data.backup.BackupHistory
+import com.smartmanager.installments.data.backup.BackupManager
+import com.smartmanager.installments.data.backup.BackupScheduler
+import com.smartmanager.installments.data.backup.BackupSecretStore
+import com.smartmanager.installments.data.backup.KeystoreBackupSecretStore
+import com.smartmanager.installments.data.backup.LocalDestination
 import com.smartmanager.installments.data.repo.BackupService
+import java.io.File
 import com.smartmanager.installments.data.repo.CollectionRepository
 import com.smartmanager.installments.data.repo.CustomerRepository
 import com.smartmanager.installments.data.repo.DemoData
@@ -43,7 +50,11 @@ class AppContainer(
     val customers = CustomerRepository(db, clock, writeGuard)
     val products = ProductRepository(db, clock, writeGuard)
     val collection = CollectionRepository(db, clock, writeGuard)
-    val backup = BackupService(context, db, clock, BuildConfig.VERSION_NAME)
+    val backupSecrets: BackupSecretStore = KeystoreBackupSecretStore(context)
+    val backup = BackupService(context, db, clock, BuildConfig.VERSION_NAME, BuildConfig.APPLICATION_ID, safetySecret = { backupSecrets.getOrCreate() })
+    val backupManager = BackupManager(
+        context, backup, backupSecrets, clock, BackupHistory(File(context.filesDir, "backup-history.json")), LocalDestination.create(context),
+    )
     val demo = DemoData(db, ledger, clock)
     val reports = ReportBuilder(context, db, settings, clock)
     val pdf = PdfService(context, db, settings, reports, clock)
@@ -61,5 +72,6 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer.create(this)
+        runCatching { BackupScheduler.start(this, container.db) }
     }
 }

@@ -6,6 +6,7 @@ import com.smartmanager.installments.core.backup.BackupCodec
 import com.smartmanager.installments.core.backup.BackupError
 import com.smartmanager.installments.core.backup.BackupException
 import com.smartmanager.installments.core.backup.BackupHeader
+import com.smartmanager.installments.core.backup.BackupV2
 import com.smartmanager.installments.data.db.AppDatabase
 import com.smartmanager.installments.data.db.AuditEventEntity
 import com.smartmanager.installments.data.db.ContractEntity
@@ -38,7 +39,16 @@ data class RestorePreview(val header: BackupHeader)
  * reminders, settings, audit). Deliberately EXCLUDED: the license/activation (device-bound) and sync metadata. No secrets,
  * keys or passwords exist in the database, so none can be exported.
  */
-class BackupService(private val context: Context, private val db: AppDatabase, private val clock: AppClock, private val appVersion: String) {
+class BackupService(
+    private val context: Context,
+    private val db: AppDatabase,
+    private val clock: AppClock,
+    private val appVersion: String,
+    /** Product identity written into v2 backups (the app's package/product id). */
+    private val productId: String = "smartmanager.installments",
+    /** When set, the pre-restore safety copy is an ENCRYPTED v2 backup using this secret (the on-device recovery key). */
+    private val safetySecret: (() -> String)? = null,
+) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private class Snapshot(
@@ -51,9 +61,17 @@ class BackupService(private val context: Context, private val db: AppDatabase, p
     private fun <T> enc(s: KSerializer<T>, list: List<T>): JsonElement = json.encodeToJsonElement(ListSerializer(s), list)
     private fun <T> dec(s: KSerializer<T>, e: JsonElement?): List<T> = if (e == null) emptyList() else json.decodeFromJsonElement(ListSerializer(s), e)
 
-    suspend fun createBackup(passphrase: CharArray?): ByteArray {
+    /** v1 (legacy, optional passphrase). Kept so older flows and files keep working. */
+    suspend fun createBackup(passphrase: CharArray?): ByteArray =
+        BackupCodec.encode(tables(), appVersion, AppDatabase.VERSION, clock.nowMillis(), passphrase)
+
+    /** v2: ALWAYS encrypted (AES-256-GCM); [secret] is the recovery key or a passphrase. One Room transaction = consistent snapshot. */
+    suspend fun createEncryptedBackup(secret: String): ByteArray =
+        BackupV2.encode(tables(), appVersion, AppDatabase.VERSION, clock.nowMillis(), productId, secret)
+
+    private suspend fun tables(): Map<String, JsonElement> {
         val b = db.bulk()
-        val tables = db.withTransaction {
+        return db.withTransaction {
             linkedMapOf(
                 "customers" to enc(CustomerEntity.serializer(), b.customers()),
                 "products" to enc(ProductEntity.serializer(), b.products()),
@@ -68,12 +86,11 @@ class BackupService(private val context: Context, private val db: AppDatabase, p
                 "audit_events" to enc(AuditEventEntity.serializer(), b.audit()),
             )
         }
-        return BackupCodec.encode(tables, appVersion, AppDatabase.VERSION, clock.nowMillis(), passphrase)
     }
 
     /** Validates the file without touching the database. */
     fun inspect(bytes: ByteArray): RestorePreview = try {
-        val h = BackupCodec.inspect(bytes)
+        val h = if (BackupV2.isV2(bytes)) BackupV2.inspect(bytes) else BackupCodec.inspect(bytes)
         if (h.dbSchemaVersion > AppDatabase.VERSION) throw RestoreRejected(RestoreRejected.Reason.NEWER_SCHEMA, "${h.dbSchemaVersion}")
         RestorePreview(h)
     } catch (e: BackupException) {
@@ -93,7 +110,7 @@ class BackupService(private val context: Context, private val db: AppDatabase, p
 
     private fun parse(bytes: ByteArray, passphrase: CharArray?): Snapshot {
         val d = try {
-            BackupCodec.decode(bytes, passphrase)
+            if (BackupV2.isV2(bytes)) BackupV2.decode(bytes, passphrase?.let { String(it) }) else BackupCodec.decode(bytes, passphrase)
         } catch (e: BackupException) {
             throw map(e)
         }
@@ -179,8 +196,9 @@ class BackupService(private val context: Context, private val db: AppDatabase, p
 
     private suspend fun writeSafetyCopy() {
         val dir = File(context.filesDir, "safety-backups").apply { mkdirs() }
-        val out = File(dir, "before-restore-${clock.nowMillis()}.smibak")
-        out.writeBytes(createBackup(null))
+        val secret = safetySecret?.invoke()
+        val out = File(dir, "before-restore-${clock.nowMillis()}." + if (secret != null) "smib" else "smibak")
+        out.writeBytes(if (secret != null) createEncryptedBackup(secret) else createBackup(null))
         dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(3)?.forEach { it.delete() }
     }
 }
