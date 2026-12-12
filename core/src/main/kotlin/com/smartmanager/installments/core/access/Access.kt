@@ -102,7 +102,7 @@ object AccessPolicy {
         val exp = e.expiresAtMs ?: return AccessDecision(true, AccessState.FULL, null, null, Reminder.NONE)
         val subscription = e.type == "monthly" || e.type == "annual"
         val grace = if (subscription) e.graceDays * DAY_MS else 0L
-        val left = Math.ceilDiv(exp - now, DAY_MS).toInt()
+        val left = Math.floorDiv(exp - now + DAY_MS - 1, DAY_MS).toInt()
         return when {
             now <= exp -> {
                 val trial = e.type == "trial"
