@@ -49,3 +49,6 @@ Open `https://<worker>/admin`, sign in with your admin token. Search by e-mail /
 
 ## Worker deployed
 `https://smartmanager-activation.smartmanagers.workers.dev` (Worker `smartmanager-activation`, D1 bound). Secrets set: ENTITLEMENT_SIGNING_KEY, APP_SECRET, ADMIN_TOKENS. **Still missing: RESEND_API_KEY (+ verified MAIL_FROM domain), DODO_API_KEY, DODO_WEBHOOK_SECRET, and plan rows.** Until then sign-in e-mails and checkout answer 503; trial registration and admin work. The matching public key is committed in `app/src/main/res/raw/activation_public_key.pem`. The app build does NOT use the backend yet: set `activationUrl` (app/play.properties or SMI_ACTIVATION_URL) to switch it on.
+
+## CI signing
+If the GitHub secrets `SMI_APP_KEY_FILE` (contents of your `.smiapp`) and `SMI_APP_KEY_PASSPHRASE` exist, CI publishes `SmartManagerInstallments-customer-SIGNED.apk` on the `ci-artifacts` branch (signed with your own app key, verified with apksigner). Without them the customer APK stays unsigned.
