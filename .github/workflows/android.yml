@@ -171,7 +171,8 @@ jobs:
           cp "$APK" "$RUNNER_TEMP/release-unsigned.apk"
           ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
           echo "== permissions =="; "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" || true
-          if "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" | grep -q INTERNET; then echo "INTERNET permission found!"; exit 1; fi
+          # The customer build talks to the activation backend (trial/sign-in/upgrade), so INTERNET is expected - and must be the ONLY network-related permission.
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" | grep -q "android.permission.INTERNET" || { echo "INTERNET permission missing (activation backend needs it)"; exit 1; }
           echo "== key-like files inside the APK =="; unzip -l "$APK" | grep -i -E "pem|\.key|keystore" || true
           if unzip -l "$APK" | grep -i -E "signing_key|TEST_ONLY|keystore"; then echo "secret-looking file in APK!"; exit 1; fi
       - name: Sign the release smoke APK with the License Manager's APK signer and verify it with apksigner

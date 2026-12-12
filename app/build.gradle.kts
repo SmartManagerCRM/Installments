@@ -21,6 +21,9 @@ fun signingValue(prop: String, env: String): String? = keystoreProps.getProperty
 // EDITIONS. Default = DIRECT edition (offline license system, unchanged). `-Pedition=play` builds the Google Play SUBSCRIPTION edition:
 // separate source set (src/play), separate string resources, Play Billing (:billing) and its own package/product configuration.
 val playEdition = (findProperty("edition") as String?) == "play"
+// Public address of the activation Worker (not a secret). Play edition has its own backend and never uses this.
+val releaseActivationUrl: String = if (playEdition || findProperty("noActivation") != null) "" else
+    (findProperty("activationUrl") as String?) ?: System.getenv("SMI_ACTIVATION_URL") ?: "https://smartmanager-activation.smartmanagers.workers.dev"
 // Non-secret Play edition settings (backend URL, product id, Google web client id, Play public key) can be committed in app/play.properties.
 val playProps = Properties().apply { val f = file("play.properties"); if (f.exists()) f.inputStream().use { load(it) } }
 fun buildValue(prop: String, env: String): String = (findProperty(prop) as String?) ?: System.getenv(env) ?: playProps.getProperty(prop) ?: ""
@@ -49,8 +52,7 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", quoted(buildValue("googleWebClientId", "SMI_GOOGLE_WEB_CLIENT_ID")))
         buildConfigField("String", "PLAY_LICENSE_KEY", quoted(buildValue("playLicenseKey", "SMI_PLAY_LICENSE_KEY")))
         // Optional account / trial / payment backend for the DIRECT edition (sm-backend). Blank = feature off, legacy licensing only, no INTERNET permission.
-        val activationUrl = buildValue("activationUrl", "SMI_ACTIVATION_URL")
-        buildConfigField("String", "ACTIVATION_URL", quoted(activationUrl))
+        buildConfigField("String", "ACTIVATION_URL", quoted(buildValue("activationUrl", "SMI_ACTIVATION_URL"))) // debug/test builds: off unless given explicitly
         buildConfigField("String", "ACTIVATION_PRODUCT_ID", quoted(buildValue("activationProductId", "SMI_ACTIVATION_PRODUCT_ID").ifEmpty { "smartmanager.installments" }))
     }
 
@@ -90,6 +92,8 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("boolean", "ALLOW_TEST_LICENSE_KEY", "false")
             buildConfigField("boolean", "DEMO_DATA_ENABLED", "false")
+            // Customer (release) builds use the deployed activation backend (server trial, sign-in, upgrade). Disable with -PnoActivation.
+            buildConfigField("String", "ACTIVATION_URL", quoted(releaseActivationUrl))
             signingConfig = signingConfigs.findByName("release")
             ndk { debugSymbolLevel = "SYMBOL_TABLE" } // native symbols for Play Console crash reports (tiny: only AndroidX libraries ship .so files)
         }
@@ -151,7 +155,8 @@ ksp {
 }
 
 dependencies {
-    if (buildValue("activationUrl", "SMI_ACTIVATION_URL").isNotBlank()) implementation(project(":netperm")) // INTERNET only when the backend is configured
+    if (releaseActivationUrl.isNotBlank()) releaseImplementation(project(":netperm")) // INTERNET only in builds that use the activation backend
+    if (buildValue("activationUrl", "SMI_ACTIVATION_URL").isNotBlank()) debugImplementation(project(":netperm"))
     implementation(project(":core"))
     if (playEdition) {
         implementation(project(":billing"))  // Google Play Billing + entitlement (adds the INTERNET permission for the verification backend)
