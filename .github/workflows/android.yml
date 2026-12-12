@@ -49,6 +49,17 @@ jobs:
       - run: npm test
         working-directory: play-backend
 
+  activation-backend:
+    name: Activation backend tests (accounts, trial, payments, admin)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm test
+        working-directory: sm-backend
+
   android:
     name: Core tests, app unit tests, debug APK
     runs-on: ubuntu-latest
@@ -63,6 +74,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"  # lets the Kotlin <-> backend interop tests (core) run instead of being skipped
       - uses: gradle/actions/setup-gradle@v4
       - name: Install Android SDK platform
         run: |
