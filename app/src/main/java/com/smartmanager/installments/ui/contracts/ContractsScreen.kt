@@ -13,7 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.FilterChip
+import com.smartmanager.installments.ui.components.SMFilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -93,7 +93,7 @@ fun ContractsScreen(onOpen: (String) -> Unit, onNew: () -> Unit) {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("ALL" to R.string.filter_all, Status.ACTIVE to R.string.contract_active, Status.COMPLETED to R.string.contract_completed,
                             Status.DRAFT to R.string.contract_draft, Status.CANCELLED to R.string.contract_cancelled).forEach { (k, r) ->
-                            FilterChip(selected = st == k, onClick = { vm.status.value = k }, label = { Text(stringResource(r)) })
+                            SMFilterChip(selected = st == k, onClick = { vm.status.value = k }, label = { Text(stringResource(r)) })
                         }
                     }
                     if (items.itemCount == 0) EmptyState(stringResource(R.string.no_contracts))

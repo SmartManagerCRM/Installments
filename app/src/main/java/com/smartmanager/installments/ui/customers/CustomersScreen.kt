@@ -18,7 +18,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.FilterChip
+import com.smartmanager.installments.ui.components.SMFilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -98,7 +98,7 @@ fun CustomersScreen(wide: Boolean, onOpenCustomer: (String) -> Unit, onAdd: () -
                         listOf(
                             R.string.filter_all, R.string.filter_with_balance, R.string.filter_overdue, R.string.filter_no_balance, R.string.filter_archived,
                         ).forEachIndexed { i, r ->
-                            FilterChip(selected = filter == i, onClick = { vm.filter.value = i }, label = { Text(stringResource(r)) })
+                            SMFilterChip(selected = filter == i, onClick = { vm.filter.value = i }, label = { Text(stringResource(r)) })
                         }
                     }
                 }

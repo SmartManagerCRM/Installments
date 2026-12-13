@@ -18,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -124,7 +125,7 @@ internal fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState, li
             if (!wide && showBars) NavigationBar(containerColor = Brand.Surface) {
                 items.forEach { i ->
                     NavigationBarItem(
-                        selected = current == i.route, onClick = { go(nav, i.route) },
+                        selected = current == i.route, onClick = { go(nav, i.route) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Brand.Blue, selectedTextColor = Brand.Blue, indicatorColor = Brand.BlueSoft, unselectedIconColor = Brand.Muted, unselectedTextColor = Brand.Muted),
                         icon = { Icon(i.icon, null) }, label = { Text(stringResource(i.label), maxLines = 1) },
                     )
                 }
@@ -135,7 +136,7 @@ internal fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState, li
             if (wide && showBars) NavigationRail(containerColor = Brand.Surface) {
                 items.forEach { i ->
                     NavigationRailItem(
-                        selected = current == i.route, onClick = { go(nav, i.route) },
+                        selected = current == i.route, onClick = { go(nav, i.route) }, colors = androidx.compose.material3.NavigationRailItemDefaults.colors(selectedIconColor = Brand.Blue, selectedTextColor = Brand.Blue, indicatorColor = Brand.BlueSoft, unselectedIconColor = Brand.Muted, unselectedTextColor = Brand.Muted),
                         icon = { Icon(i.icon, null) }, label = { Text(stringResource(i.label)) },
                     )
                 }

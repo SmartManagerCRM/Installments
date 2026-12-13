@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -107,7 +109,7 @@ fun SMTopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable (
 
 @Composable
 fun SMCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, container: Color = MaterialTheme.colorScheme.surface, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(20.dp)
     val colors = CardDefaults.cardColors(containerColor = container)
     // Flat card with a hairline border instead of a drop shadow: shadows are costly to draw on every card of every list on mid-range phones.
     val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -153,24 +155,49 @@ fun Loading() {
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, orange: Boolean = false, icon: ImageVector? = null) {
+    val shape = RoundedCornerShape(16.dp)
+    val brush = if (orange) Brush.horizontalGradient(listOf(Color(0xFFFF9D1F), Brand.Orange)) else Brush.horizontalGradient(listOf(Color(0xFF3A86F5), Brand.Blue))
     Button(
-        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = if (orange) Brand.Orange else Brand.Blue),
+        onClick = onClick, enabled = enabled,
+        modifier = modifier.fillMaxWidth().height(54.dp).then(if (enabled) Modifier.background(brush, shape) else Modifier.background(MaterialTheme.colorScheme.surfaceVariant, shape)),
+        shape = shape, contentPadding = PaddingValues(horizontal = 20.dp),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent, contentColor = Color.White,
+            disabledContainerColor = Color.Transparent, disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.size(8.dp)) }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
     androidx.compose.material3.OutlinedButton(
-        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.5.dp, if (enabled) Brand.Blue else MaterialTheme.colorScheme.outline),
+        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Brand.BlueSoft.copy(alpha = if (enabled) 0.55f else 0f), contentColor = Brand.Blue),
+        border = BorderStroke(1.2.dp, if (enabled) Brand.Blue.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outline),
     ) {
         if (icon != null) { Icon(icon, null, Modifier.size(20.dp)); Spacer(Modifier.size(8.dp)) }
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
+}
+
+/** Pill-shaped filter chip: solid brand blue when selected, white with a hairline border otherwise. */
+@Composable
+fun SMFilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -> Unit) {
+    androidx.compose.material3.FilterChip(
+        selected = selected, onClick = onClick, label = label, shape = RoundedCornerShape(50),
+        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            containerColor = Brand.Surface, labelColor = Brand.Navy,
+            selectedContainerColor = Brand.Blue, selectedLabelColor = Color.White,
+        ),
+        border = androidx.compose.material3.FilterChipDefaults.filterChipBorder(
+            enabled = true, selected = selected, borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = Brand.Blue, borderWidth = 1.dp, selectedBorderWidth = 1.dp,
+        ),
+    )
 }
 
 @Composable
@@ -183,6 +210,9 @@ fun Field(
         value = value, onValueChange = onChange, label = { Text(label) }, modifier = modifier.fillMaxWidth(), singleLine = singleLine,
         isError = error != null, supportingText = error?.let { { Text(it) } }, readOnly = readOnly, minLines = minLines,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard), shape = RoundedCornerShape(14.dp),
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Brand.Blue, unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedContainerColor = Brand.Surface, unfocusedContainerColor = Brand.Surface,
+        ),
         suffix = suffix?.let { { Text(it) } }, trailingIcon = trailing,
     )
 }

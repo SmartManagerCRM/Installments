@@ -10,7 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material3.FilterChip
+import com.smartmanager.installments.ui.components.SMFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -117,7 +117,7 @@ fun CollectionScreen(onBack: () -> Unit, onOpenCustomer: (String) -> Unit) {
         ContentColumn(maxWidth = 760) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CollectionGroup.entries.forEach { g ->
-                    FilterChip(selected = selected == g.name, onClick = { selected = g.name }, label = { Text(stringResource(groupLabel(g)) + " (" + (st.groups[g]?.size ?: 0) + ")") })
+                    SMFilterChip(selected = selected == g.name, onClick = { selected = g.name }, label = { Text(stringResource(groupLabel(g)) + " (" + (st.groups[g]?.size ?: 0) + ")") })
                 }
             }
             val list = st.groups[CollectionGroup.valueOf(selected)].orEmpty()

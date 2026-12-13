@@ -15,13 +15,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.FilterChip
+import com.smartmanager.installments.ui.components.SMFilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -128,16 +129,19 @@ fun PaymentsScreen(onRecordPayment: (String?) -> Unit, onOpenPayment: (String) -
             SMTopBar(stringResource(R.string.nav_payments)) {
                 IconButton(onClick = onCollection) { Icon(Icons.Filled.Notifications, stringResource(R.string.collection_center), tint = Brand.Navy) }
             }
-            TabRow(selectedTabIndex = tab, containerColor = Brand.Background) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.installments_tab)) })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.history_tab)) })
+            TabRow(
+                selectedTabIndex = tab, containerColor = Brand.Background, contentColor = Brand.Blue,
+                indicator = { pos -> androidx.compose.material3.TabRowDefaults.SecondaryIndicator(Modifier.tabIndicatorOffset(pos[tab]), height = 3.dp, color = Brand.Blue) },
+            ) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, selectedContentColor = Brand.Blue, unselectedContentColor = Brand.Muted, text = { Text(stringResource(R.string.installments_tab)) })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, selectedContentColor = Brand.Blue, unselectedContentColor = Brand.Muted, text = { Text(stringResource(R.string.history_tab)) })
             }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 16.dp)) {
                     if (tab == 0) {
                         Field(q, { vm.query.value = it }, stringResource(R.string.search_installments), trailing = { Icon(Icons.Filled.Search, null) })
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            InstFilter.entries.forEach { f -> FilterChip(selected = filter == f, onClick = { vm.filter.value = f }, label = { Text(stringResource(f.label)) }) }
+                            InstFilter.entries.forEach { f -> SMFilterChip(selected = filter == f, onClick = { vm.filter.value = f }, label = { Text(stringResource(f.label)) }) }
                         }
                         DropdownField(stringResource(R.string.sort_by), InstSort.entries.toList(), sort, { stringResource(it.label) }, { vm.sort.value = it })
                         if (inst.itemCount == 0) EmptyState(stringResource(R.string.no_installments))
