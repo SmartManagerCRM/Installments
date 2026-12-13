@@ -13,8 +13,8 @@ object AccessFactory {
     @Suppress("UNUSED_PARAMETER")
     fun create(context: Context, secrets: SecretStore, clock: AppClock, license: LicenseManager): AccessRuntime? {
         if (BuildConfig.ACTIVATION_URL.isBlank()) return null
-        val id = context.resources.getIdentifier("activation_public_key", "raw", context.packageName)
-        val pem = if (id != 0) context.resources.openRawResource(id).bufferedReader().use { it.readText() } else ""
+        // Referenced statically (R.raw): looking it up by NAME can fail in release builds, where resource names may be optimised away.
+        val pem = runCatching { context.resources.openRawResource(com.smartmanager.installments.R.raw.activation_public_key).bufferedReader().use { it.readText() } }.getOrDefault("")
         val ring = runCatching { PublicKeyRing.fromPems(listOf(pem)) }.getOrNull()?.takeUnless { it.isEmpty() } ?: return null
         val api = AccessApi(BuildConfig.ACTIVATION_URL, BuildConfig.ACTIVATION_PRODUCT_ID, ring)
         if (!api.configured) return null
