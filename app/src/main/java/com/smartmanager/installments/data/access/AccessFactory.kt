@@ -11,7 +11,13 @@ import com.smartmanager.installments.util.AppClock
 object AccessFactory {
     /** Returns null (feature fully off, legacy licensing only) unless the backend URL is configured AND a valid entitlement public key is bundled. */
     @Suppress("UNUSED_PARAMETER")
-    fun create(context: Context, secrets: SecretStore, clock: AppClock, license: LicenseManager): AccessRuntime? {
+    fun create(context: Context, secrets: SecretStore, clock: AppClock, license: LicenseManager): AccessRuntime? = try {
+        build(context, secrets, clock)
+    } catch (e: Throwable) {
+        null // never let the optional account/trial feature stop the app from starting: legacy licensing keeps working
+    }
+
+    private fun build(context: Context, secrets: SecretStore, clock: AppClock): AccessRuntime? {
         if (BuildConfig.ACTIVATION_URL.isBlank()) return null
         // Referenced statically (R.raw): looking it up by NAME can fail in release builds, where resource names may be optimised away.
         val pem = runCatching { context.resources.openRawResource(com.smartmanager.installments.R.raw.activation_public_key).bufferedReader().use { it.readText() } }.getOrDefault("")

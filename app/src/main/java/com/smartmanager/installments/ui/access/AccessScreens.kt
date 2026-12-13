@@ -152,7 +152,7 @@ fun AccessGate(access: AccessRuntime, onLegacyActivation: () -> Unit, shell: @Co
     var readOnlyChosen by rememberSaveable { mutableStateOf(false) }
     var showPlan by rememberSaveable { mutableStateOf(false) }
     when {
-        !s.ready -> Box(Modifier.fillMaxSize())
+        !s.ready -> Box(Modifier.fillMaxSize().background(Brand.Background), contentAlignment = androidx.compose.ui.Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
         showPlan -> androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = Brand.Background) {
             Column(Modifier.safeDrawingPadding()) {
                 SecondaryButton(stringResource(R.string.back), { showPlan = false }, Modifier.padding(16.dp))

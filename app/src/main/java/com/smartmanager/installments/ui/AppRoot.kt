@@ -86,7 +86,7 @@ fun AppRoot(container: AppContainer, windowSize: WindowSizeClass) {
             CompositionLocalProvider(LocalSnack provides snack) {
                 when {
                     edition != null -> edition.Gate { MainShell(windowSize, snack, licenseBanner = false) }
-                    !ready -> Box(Modifier.fillMaxSize())
+                    !ready -> Box(Modifier.fillMaxSize().background(Brand.Background), contentAlignment = androidx.compose.ui.Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
                     // Accounts/trial are optional and only exist when a backend is configured. The legacy offline license always wins and is never bypassed.
                     lic.status in NOT_USABLE && access != null && !showLegacy ->
                         AccessGate(access, onLegacyActivation = { showLegacy = true }) { MainShell(windowSize, snack, licenseBanner = false) }

@@ -70,11 +70,16 @@ class AccessRuntime(
     private var lastSync = 0L
 
     init {
-        scope.launch {
+        // First decision is made SYNCHRONOUSLY so the UI is never left waiting (a blank screen). Any storage problem falls back to "ready, not granted".
+        try {
             if (secrets.get(K_FIRST) == null) secrets.put(K_FIRST, clock.nowMillis().toString())
             recompute(ready = true)
-            sync(force = true)
-            while (true) { delay(60_000); recompute() } // a trial can end while the app is open
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(ready = true, provisional = true)
+        }
+        scope.launch {
+            try { sync(force = true) } catch (e: Exception) { /* offline or server problem: keep what we have */ }
+            while (true) { delay(60_000); try { recompute() } catch (e: Exception) { /* keep last state */ } }
         }
     }
 
