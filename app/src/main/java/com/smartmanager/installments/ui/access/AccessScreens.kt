@@ -120,6 +120,7 @@ fun AccountPlanSection(access: AccessRuntime) {
 
         SectionTitle(stringResource(R.string.acc_upgrade))
         if (s.plans.isEmpty()) Text(stringResource(R.string.acc_no_plans), color = Brand.Muted)
+        messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) } // shown next to the buttons too, so a failed tap is never silent
         s.plans.forEach { p -> PrimaryButton(planLabel(p), { access.upgrade(p.id) { openBrowser(ctx, it) } }, enabled = !s.busy, orange = true) }
         Text(stringResource(R.string.acc_checkout_note), color = Brand.Muted)
         SecondaryButton(stringResource(R.string.acc_restore_purchase), { access.restorePurchase() }, enabled = !s.busy)

@@ -488,7 +488,7 @@
     <string name="acc_msg_pay_failed">The payment did not complete.</string>
     <string name="acc_msg_restored">Purchase restored.</string>
     <string name="acc_msg_need_signin">Please sign in first.</string>
-    <string name="acc_msg_pay_unavailable">Payments are not available yet.</string>
+    <string name="acc_msg_pay_unavailable">Payments are not available right now. Please try again later.</string>
     <string name="acc_msg_mail_unavailable">Sign-in e-mails are not available yet.</string>
     <string name="acc_msg_error">Something went wrong. Try again.</string>
 </resources>

@@ -157,6 +157,7 @@ class AccessApi(
         "too_soon" -> AccessApiError.TOO_SOON
         "payments_not_configured" -> AccessApiError.PAYMENTS_NOT_CONFIGURED
         "email_not_configured" -> AccessApiError.EMAIL_NOT_CONFIGURED
+        "checkout_failed" -> AccessApiError.PAYMENTS_NOT_CONFIGURED
         else -> if (status >= 500) AccessApiError.SERVER else AccessApiError.UNKNOWN
     }
 
