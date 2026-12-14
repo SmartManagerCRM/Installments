@@ -135,7 +135,7 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs customer/SmartManagerInstallments-customer-SIGNED.apk > "$RUNNER_TEMP/verify.txt" 2>&1
           if grep -q "^Verifies" "$RUNNER_TEMP/verify.txt"; then echo "result: SIGNED and verified" >> $ST; grep -E "certificate SHA-256" "$RUNNER_TEMP/verify.txt" | head -1 >> $ST
-          else echo "result: not signed - apksigner verification failed" >> $ST; rm -f customer/SmartManagerInstallments-customer-SIGNED.apk; fi
+          else echo "result: not signed - apksigner verification failed:" >> $ST; head -c 600 "$RUNNER_TEMP/verify.txt" >> $ST; echo >> $ST; rm -f customer/SmartManagerInstallments-customer-SIGNED.apk; fi
       - name: Publish build outputs to the ci-artifacts branch
         if: github.event_name == 'push'
         run: |
