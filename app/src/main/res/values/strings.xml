@@ -498,4 +498,6 @@
     <string name="backup_send_copy">Send a copy to…</string>
     <string name="backup_cloud_file_restore">Restore from my cloud file</string>
     <string name="backup_folder_title">Backup to a folder (advanced)</string>
+    <string name="backup_cloud_steps">The next screen is Android\'s file picker. It starts on the phone\'s own storage.\n\n1. Tap the ☰ menu (top-left, or the “…” menu).\n2. Choose Google Drive, Dropbox or OneDrive from the list (your signed-in account appears there).\n3. Open the folder you want and tap Save.\n\nIf your cloud app is not in the list, open that app once and sign in, or use “Send a copy to…” instead.</string>
+    <string name="backup_cloud_open_picker">Open the picker</string>
 </resources>

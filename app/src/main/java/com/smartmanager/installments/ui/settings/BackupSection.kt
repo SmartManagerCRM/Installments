@@ -66,6 +66,7 @@ fun BackupSection() {
     var folderFiles by remember { mutableStateOf<List<StoredBackup>>(emptyList()) }
     var history by remember { mutableStateOf<List<BackupRecord>>(emptyList()) }
     var autoLocal by remember { mutableStateOf(m.autoLocalEnabled) }
+    var showCloudHelp by remember { mutableStateOf(false) }
     val okBackup = stringResource(R.string.backup_ok)
     val failBackup = stringResource(R.string.backup_failed)
     val folderGone = stringResource(R.string.backup_folder_unavailable)
@@ -180,7 +181,7 @@ fun BackupSection() {
         SectionTitle(stringResource(R.string.backup_cloud_folder))
         InfoBanner(stringResource(R.string.backup_cloud_explain), Brand.Navy, Brand.BlueSoft)
         Text(if (m.cloudFileEnabled) stringResource(R.string.backup_cloud_on) else stringResource(R.string.backup_cloud_off))
-        PrimaryButton(stringResource(R.string.backup_choose_cloud_file), { pickCloudFile.launch("smartmanager-backup-cloud.smib") }, enabled = !busy)
+        PrimaryButton(stringResource(R.string.backup_choose_cloud_file), { showCloudHelp = true }, enabled = !busy)
         if (m.cloudFileEnabled) TextButton(onClick = { m.setCloudFile(null); tick++ }) { Text(stringResource(R.string.backup_folder_disconnect), color = Brand.Red) }
         SecondaryButton(stringResource(R.string.backup_send_copy), {
             scope.launch {
@@ -229,6 +230,14 @@ fun BackupSection() {
             )
         }
     }
+
+    if (showCloudHelp) AlertDialog(
+        onDismissRequest = { showCloudHelp = false },
+        title = { Text(stringResource(R.string.backup_choose_cloud_file)) },
+        text = { Text(stringResource(R.string.backup_cloud_steps)) },
+        confirmButton = { TextButton(onClick = { showCloudHelp = false; pickCloudFile.launch("smartmanager-backup-cloud.smib") }) { Text(stringResource(R.string.backup_cloud_open_picker)) } },
+        dismissButton = { TextButton(onClick = { showCloudHelp = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 
     if (showKey) {
         val key = remember { m.recoveryKey() }

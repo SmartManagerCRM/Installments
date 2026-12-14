@@ -498,4 +498,6 @@
     <string name="backup_send_copy">إرسال نسخة إلى…</string>
     <string name="backup_cloud_file_restore">الاستعادة من ملفي السحابي</string>
     <string name="backup_folder_title">نسخ إلى مجلد (متقدم)</string>
+    <string name="backup_cloud_steps">الشاشة التالية هي منتقي الملفات في أندرويد، وتبدأ من تخزين الهاتف نفسه.\n\n١. اضغط على قائمة ☰ (أعلى اليسار، أو قائمة «…»).\n٢. اختر Google Drive أو Dropbox أو OneDrive من القائمة (يظهر حسابك المسجَّل فيها).\n٣. افتح المجلد المطلوب واضغط حفظ.\n\nإذا لم يظهر تطبيق السحابة في القائمة فافتحه مرة واحدة وسجّل الدخول، أو استخدم «إرسال نسخة إلى…».</string>
+    <string name="backup_cloud_open_picker">فتح المنتقي</string>
 </resources>

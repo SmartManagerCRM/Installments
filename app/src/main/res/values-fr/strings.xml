@@ -498,4 +498,6 @@
     <string name="backup_send_copy">Envoyer une copie vers…</string>
     <string name="backup_cloud_file_restore">Restaurer depuis mon fichier cloud</string>
     <string name="backup_folder_title">Sauvegarde vers un dossier (avancé)</string>
+    <string name="backup_cloud_steps">L’écran suivant est le sélecteur de fichiers d’Android. Il s’ouvre d’abord sur le stockage du téléphone.\n\n1. Touchez le menu ☰ (en haut à gauche, ou le menu « … »).\n2. Choisissez Google Drive, Dropbox ou OneDrive dans la liste (votre compte connecté y apparaît).\n3. Ouvrez le dossier voulu et touchez Enregistrer.\n\nSi votre application cloud n’est pas dans la liste, ouvrez-la une fois et connectez-vous, ou utilisez « Envoyer une copie vers… ».</string>
+    <string name="backup_cloud_open_picker">Ouvrir le sélecteur</string>
 </resources>
