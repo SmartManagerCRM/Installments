@@ -70,7 +70,6 @@ fun BackupSection() {
     val failBackup = stringResource(R.string.backup_failed)
     val folderGone = stringResource(R.string.backup_folder_unavailable)
     val okRestore = stringResource(R.string.restore_ok)
-    val needKeyFirst = stringResource(R.string.backup_key_confirm_first)
 
     LaunchedEffect(tick) {
         history = m.history.all()
@@ -131,6 +130,19 @@ fun BackupSection() {
         }
     }
 
+    val pickCloudFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            m.setCloudFile(uri)
+            busy = true
+            val r = m.backupNow(BackupTrigger.MANUAL).firstOrNull { it.destination == "CLOUD_FILE" }
+            busy = false
+            message = if (r?.ok == true) true to okBackup else false to (if (r?.error == "FOLDER_UNAVAILABLE") folderGone else failBackup)
+            if (r?.ok != true) m.setCloudFile(null)
+            tick++
+        }
+    }
+
     val last = history.firstOrNull { it.ok && it.verified }
     val lastFail = history.firstOrNull { !it.ok }
 
@@ -143,11 +155,13 @@ fun BackupSection() {
         else InfoBanner(stringResource(R.string.backup_never), Brand.Orange, Brand.OrangeSoft)
         if (lastFail != null && (last == null || lastFail.atMs > last.atMs)) ErrorBanner(stringResource(R.string.backup_last_failed, fmt.dateTime(lastFail.atMs), lastFail.error))
         PrimaryButton(stringResource(R.string.backup_now), {
-            if (m.needsKeyConfirmation) { showKey = true; message = false to needKeyFirst } else scope.launch {
+            scope.launch {
                 busy = true
                 val r = m.backupNow(BackupTrigger.MANUAL)
                 busy = false
-                message = if (r.isNotEmpty() && r.all { it.ok }) true to okBackup else false to failBackup
+                message = if (r.isNotEmpty() && r.all { it.ok }) true to okBackup
+                else false to (failBackup + (r.firstOrNull { !it.ok }?.let { " (" + it.destination + ": " + it.error.take(80) + ")" } ?: ""))
+                if (m.needsKeyConfirmation && r.any { it.ok }) showKey = true // backup is made first; then remind the owner to save the key
                 tick++
             }
         }, enabled = !busy, orange = true)
@@ -164,6 +178,19 @@ fun BackupSection() {
         Text(stringResource(R.string.backup_local_count, localFiles.size), color = Brand.Navy)
 
         SectionTitle(stringResource(R.string.backup_cloud_folder))
+        InfoBanner(stringResource(R.string.backup_cloud_explain), Brand.Navy, Brand.BlueSoft)
+        Text(if (m.cloudFileEnabled) stringResource(R.string.backup_cloud_on) else stringResource(R.string.backup_cloud_off))
+        PrimaryButton(stringResource(R.string.backup_choose_cloud_file), { pickCloudFile.launch("smartmanager-backup-cloud.smib") }, enabled = !busy)
+        if (m.cloudFileEnabled) TextButton(onClick = { m.setCloudFile(null); tick++ }) { Text(stringResource(R.string.backup_folder_disconnect), color = Brand.Red) }
+        SecondaryButton(stringResource(R.string.backup_send_copy), {
+            scope.launch {
+                busy = true
+                runCatching { m.createShareFile() }.onSuccess { c.pdf.share(ctx, it, "application/octet-stream") }.onFailure { message = false to failBackup }
+                busy = false
+            }
+        }, enabled = !busy)
+
+        SectionTitle(stringResource(R.string.backup_folder_title))
         InfoBanner(stringResource(R.string.backup_folder_explain), Brand.Navy, Brand.BlueSoft)
         Text(if (m.folderEnabled) stringResource(R.string.backup_folder_on, folderFiles.size) else stringResource(R.string.backup_folder_off))
         SecondaryButton(stringResource(R.string.backup_choose_folder), { pickFolder.launch(null) }, enabled = !busy)
@@ -183,6 +210,14 @@ fun BackupSection() {
                 }
             }, enabled = !busy)
         }
+        if (m.cloudFileEnabled) SecondaryButton("☁ " + stringResource(R.string.backup_cloud_file_restore), {
+            scope.launch {
+                busy = true
+                val bytes = runCatching { m.readCloudFile() }.getOrNull()
+                busy = false
+                if (bytes == null) message = false to ctx.getString(R.string.rst_failed) else offerRestore(bytes)
+            }
+        }, enabled = !busy)
         PrimaryButton(stringResource(R.string.choose_backup_file), { open.launch(arrayOf("*/*")) }, enabled = !busy)
 
         SectionTitle(stringResource(R.string.backup_history))

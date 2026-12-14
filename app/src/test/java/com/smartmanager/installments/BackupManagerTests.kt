@@ -44,6 +44,16 @@ class BackupManagerTests {
         override suspend fun delete(name: String) {}
     }
 
+    /** Stands in for a Drive/Dropbox "Save as" file: one document that is overwritten by every backup. */
+    private class SingleFileDestination : BackupDestination {
+        var content: ByteArray? = null
+        override val label = "cloud file"
+        override suspend fun write(name: String, bytes: ByteArray) { content = bytes }
+        override suspend fun read(name: String) = content
+        override suspend fun list() = content?.let { listOf(StoredBackup("smartmanager-backup-cloud.smib", it.size.toLong(), 0L)) }.orEmpty()
+        override suspend fun delete(name: String) {}
+    }
+
     private class Fx {
         val env = Env()
         val secrets = MemSecrets()
@@ -69,6 +79,25 @@ class BackupManagerTests {
         assertTrue(BackupV2.isV2(bytes))
         assertFalse(bytes.toString(Charsets.ISO_8859_1).contains("Élodie"))
         assertEquals(2, fx.history.all().size); assertNotNull(fx.history.lastSuccess())
+    }
+
+    @Test fun cloudFileIsOverwrittenWithTheNewestBackupAndCanBeRestored() = runBlocking {
+        val fx = Fx(); fx.env.newCustomer("Cloud customer")
+        val cloud = SingleFileDestination()
+        val m = BackupManager(fx.env.context, fx.svc, fx.secrets, fx.env.clock, fx.history, DirectoryDestination(File(fx.dir, "local2")), { fx.folder }, { cloud }, keep = 3)
+        m.autoLocalEnabled = false
+        m.setCloudFile(android.net.Uri.parse("content://cloud/file"))
+        val out = m.backupNow(BackupTrigger.DAILY)
+        assertEquals(listOf("CLOUD_FILE"), out.map { it.destination }); assertTrue(out.single().ok && out.single().verified)
+        val first = cloud.content!!
+        fx.env.newCustomer("Second", "29999999"); fx.env.clock.now += 1_000
+        m.backupNow(BackupTrigger.MANUAL)
+        assertFalse(first.contentEquals(cloud.content!!)) // newest backup replaced it
+        assertTrue(BackupV2.isV2(m.readCloudFile()!!))
+        fx.svc.restore(m.readCloudFile()!!, fx.secrets.getOrCreate().toCharArray())
+        assertEquals(2, fx.env.db.bulk().customers().size)
+        m.setCloudFile(null)
+        assertFalse(m.cloudFileEnabled)
     }
 
     @Test fun rotationKeepsOnlyTheNewest() = runBlocking {

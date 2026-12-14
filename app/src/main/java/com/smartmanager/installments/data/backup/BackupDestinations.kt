@@ -116,5 +116,27 @@ class SafFolderDestination(private val context: Context, private val treeUri: Ur
     override suspend fun delete(name: String) { withContext(Dispatchers.IO) { root().listFiles().firstOrNull { it.name == name }?.delete() } }
 }
 
+/**
+ * ONE file the owner created with the system "Save as" picker inside Google Drive, Dropbox, OneDrive or any other storage app.
+ * Many cloud apps (Google Drive especially) do not let apps pick a whole FOLDER, but they all support picking a file location, so this
+ * is the way that works everywhere. Each backup overwrites that same file with the newest encrypted backup (the file name is ignored).
+ */
+class SafFileDestination(private val context: Context, private val fileUri: Uri) : BackupDestination {
+    override val label = "cloud file"
+    override suspend fun write(name: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        try {
+            context.contentResolver.openOutputStream(fileUri, "wt")?.use { it.write(bytes) } ?: throw FolderUnavailable()
+        } catch (e: SecurityException) { throw FolderUnavailable() } catch (e: java.io.FileNotFoundException) { throw FolderUnavailable() }
+    }
+    override suspend fun read(name: String): ByteArray? = withContext(Dispatchers.IO) {
+        try { context.contentResolver.openInputStream(fileUri)?.use { it.readBytes() } } catch (e: Exception) { null }
+    }
+    override suspend fun list(): List<StoredBackup> = withContext(Dispatchers.IO) {
+        val size = runCatching { context.contentResolver.openInputStream(fileUri)?.use { it.readBytes().size.toLong() } }.getOrNull() ?: return@withContext emptyList()
+        listOf(StoredBackup(BACKUP_PREFIX + "cloud" + BACKUP_EXT, size, 0L))
+    }
+    override suspend fun delete(name: String) {}
+}
+
 /** The chosen folder is gone, offline, or the permission was revoked. The user must pick a folder again. */
 class FolderUnavailable : Exception("backup folder unavailable")

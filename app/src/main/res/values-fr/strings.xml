@@ -431,8 +431,8 @@
     <string name="backup_auto_local">Sauvegarde automatique sur ce téléphone</string>
     <string name="backup_auto_local_desc">Chaque jour et peu après les modifications. Garde les 7 dernières dans Documents/SmartManager Installments/Backups.</string>
     <string name="backup_local_count">Sauvegardes trouvées sur ce téléphone : %1$d</string>
-    <string name="backup_cloud_folder">Sauvegarde vers un dossier de votre choix</string>
-    <string name="backup_folder_explain">Choisissez un dossier Google Drive, Dropbox, OneDrive, une clé USB ou toute autre application de stockage. L’application ne retient que le dossier, jamais votre mot de passe cloud. La connexion à SmartManager ne l’active pas.</string>
+    <string name="backup_cloud_folder">Sauvegarde cloud (Google Drive, Dropbox, OneDrive…)</string>
+    <string name="backup_folder_explain">Fonctionne avec les stockages qui permettent de choisir un dossier (clé USB, carte SD, certaines applications cloud). Google Drive ne le permet généralement pas : utilisez l’option fichier cloud ci-dessus. L’application ne demande jamais votre mot de passe cloud.</string>
     <string name="backup_folder_on">Un dossier est connecté. Sauvegardes trouvées : %1$d</string>
     <string name="backup_folder_off">Aucun dossier connecté.</string>
     <string name="backup_choose_folder">Choisir le dossier de sauvegarde</string>
@@ -491,4 +491,11 @@
     <string name="acc_msg_pay_unavailable">Les paiements ne sont pas encore disponibles.</string>
     <string name="acc_msg_mail_unavailable">Les e-mails de connexion ne sont pas encore disponibles.</string>
     <string name="acc_msg_error">Une erreur est survenue. Réessayez.</string>
+    <string name="backup_cloud_explain">Touchez le bouton, choisissez Google Drive, Dropbox, OneDrive ou une autre application de stockage, choisissez un emplacement et enregistrez. Ensuite chaque sauvegarde est écrite automatiquement dans ce fichier. Vous pouvez aussi utiliser « Envoyer une copie » à tout moment.</string>
+    <string name="backup_cloud_on">Fichier cloud connecté. Chaque sauvegarde le remplace par la copie la plus récente.</string>
+    <string name="backup_cloud_off">Aucun fichier cloud connecté.</string>
+    <string name="backup_choose_cloud_file">Connecter un fichier cloud</string>
+    <string name="backup_send_copy">Envoyer une copie vers…</string>
+    <string name="backup_cloud_file_restore">Restaurer depuis mon fichier cloud</string>
+    <string name="backup_folder_title">Sauvegarde vers un dossier (avancé)</string>
 </resources>

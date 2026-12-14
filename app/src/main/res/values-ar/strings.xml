@@ -431,8 +431,8 @@
     <string name="backup_auto_local">نسخ احتياطي تلقائي على هذا الهاتف</string>
     <string name="backup_auto_local_desc">يوميًا وبعد التعديلات بوقت قصير. يحتفظ بآخر 7 في Documents/SmartManager Installments/Backups.</string>
     <string name="backup_local_count">النسخ الموجودة على هذا الهاتف: %1$d</string>
-    <string name="backup_cloud_folder">نسخ إلى مجلد تختاره</string>
-    <string name="backup_folder_explain">اختر مجلدًا من Google Drive أو Dropbox أو OneDrive أو فلاش USB أو أي تطبيق تخزين. يتذكّر التطبيق المجلد فقط ولا يطلب كلمة مرور السحابة أبدًا. تسجيل الدخول إلى SmartManager لا يفعّل هذا.</string>
+    <string name="backup_cloud_folder">نسخ احتياطي سحابي (Google Drive وDropbox وOneDrive…)</string>
+    <string name="backup_folder_explain">يعمل مع وسائط التخزين التي تسمح باختيار مجلد (فلاش USB، بطاقة SD، بعض تطبيقات السحابة). Google Drive لا يسمح بذلك عادةً: استخدم خيار الملف السحابي أعلاه. لا يطلب التطبيق كلمة مرور السحابة أبدًا.</string>
     <string name="backup_folder_on">المجلد متصل. النسخ الموجودة فيه: %1$d</string>
     <string name="backup_folder_off">لا يوجد مجلد متصل.</string>
     <string name="backup_choose_folder">اختيار مجلد النسخ</string>
@@ -491,4 +491,11 @@
     <string name="acc_msg_pay_unavailable">المدفوعات غير متاحة بعد.</string>
     <string name="acc_msg_mail_unavailable">رسائل الدخول غير متاحة بعد.</string>
     <string name="acc_msg_error">حدث خطأ. حاول مرة أخرى.</string>
+    <string name="backup_cloud_explain">اضغط الزر ثم اختر Google Drive أو Dropbox أو OneDrive أو أي تطبيق تخزين من القائمة، واختر مكانًا واحفظ. بعدها تُكتب كل نسخة احتياطية تلقائيًا في هذا الملف. ويمكنك أيضًا استخدام «إرسال نسخة» في أي وقت.</string>
+    <string name="backup_cloud_on">الملف السحابي متصل. كل نسخة احتياطية تستبدله بأحدث نسخة.</string>
+    <string name="backup_cloud_off">لا يوجد ملف سحابي متصل بعد.</string>
+    <string name="backup_choose_cloud_file">ربط ملف سحابي</string>
+    <string name="backup_send_copy">إرسال نسخة إلى…</string>
+    <string name="backup_cloud_file_restore">الاستعادة من ملفي السحابي</string>
+    <string name="backup_folder_title">نسخ إلى مجلد (متقدم)</string>
 </resources>

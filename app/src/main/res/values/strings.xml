@@ -431,8 +431,8 @@
     <string name="backup_auto_local">Automatic backup on this phone</string>
     <string name="backup_auto_local_desc">Daily and shortly after changes. Keeps the latest 7 in Documents/SmartManager Installments/Backups.</string>
     <string name="backup_local_count">Backups found on this phone: %1$d</string>
-    <string name="backup_cloud_folder">Backup to a folder you choose</string>
-    <string name="backup_folder_explain">Pick a folder from Google Drive, Dropbox, OneDrive, a USB drive or any other storage app. The app only remembers the folder; it never asks for your cloud password. Signing in to SmartManager does not connect this.</string>
+    <string name="backup_cloud_folder">Cloud backup (Google Drive, Dropbox, OneDrive…)</string>
+    <string name="backup_folder_explain">Works with storage that lets apps pick folders (USB drive, SD card, some cloud apps). Google Drive usually does not: use the cloud file option above. The app never asks for your cloud password.</string>
     <string name="backup_folder_on">A folder is connected. Backups found there: %1$d</string>
     <string name="backup_folder_off">No folder connected.</string>
     <string name="backup_choose_folder">Choose backup folder</string>
@@ -491,4 +491,11 @@
     <string name="acc_msg_pay_unavailable">Payments are not available right now. Please try again later.</string>
     <string name="acc_msg_mail_unavailable">Sign-in e-mails are not available yet.</string>
     <string name="acc_msg_error">Something went wrong. Try again.</string>
+    <string name="backup_cloud_explain">Tap the button, choose Google Drive, Dropbox, OneDrive or any storage app in the list, pick a location and save. From then on every backup is written to that file automatically. You can also use “Send a copy” at any time.</string>
+    <string name="backup_cloud_on">Cloud file connected. Every backup overwrites it with the newest copy.</string>
+    <string name="backup_cloud_off">No cloud file connected yet.</string>
+    <string name="backup_choose_cloud_file">Connect a cloud file</string>
+    <string name="backup_send_copy">Send a copy to…</string>
+    <string name="backup_cloud_file_restore">Restore from my cloud file</string>
+    <string name="backup_folder_title">Backup to a folder (advanced)</string>
 </resources>

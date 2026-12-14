@@ -27,6 +27,7 @@ class BackupManager(
     val history: BackupHistory,
     private val local: BackupDestination,
     private val folderFactory: (Uri) -> BackupDestination = { SafFolderDestination(context, it) },
+    private val fileFactory: (Uri) -> BackupDestination = { SafFileDestination(context, it) },
     private val keep: Int = 7,
 ) {
     private val prefs = context.getSharedPreferences("smi_backup_cfg", Context.MODE_PRIVATE)
@@ -41,6 +42,13 @@ class BackupManager(
         private set(v) { prefs.edit().putString("folder_uri", v).apply() }
 
     val folderEnabled: Boolean get() = folderUri != null
+
+    /** A single cloud file (Drive/Dropbox/OneDrive "Save as" location) that always holds the newest backup. */
+    var cloudFileUri: String?
+        get() = prefs.getString("cloud_file_uri", null)
+        private set(v) { prefs.edit().putString("cloud_file_uri", v).apply() }
+    val cloudFileEnabled: Boolean get() = cloudFileUri != null
+    fun setCloudFile(uri: Uri?) { cloudFileUri = uri?.toString() }
 
     /** Remember the folder the owner picked (the caller has already persisted the URI permission). Does not run a backup. */
     fun setFolder(uri: Uri?) { folderUri = uri?.toString() }
@@ -60,6 +68,7 @@ class BackupManager(
         val destinations = buildList {
             if (trigger == BackupTrigger.MANUAL || autoLocalEnabled) add("LOCAL" to local)
             folderUri?.let { u -> add("FOLDER" to folderFactory(Uri.parse(u))) }
+            cloudFileUri?.let { u -> add("CLOUD_FILE" to fileFactory(Uri.parse(u))) }
         }
         if (destinations.isEmpty()) return emptyList()
         val name = fileName()
@@ -100,6 +109,16 @@ class BackupManager(
     suspend fun listLocal(): List<StoredBackup> = runCatching { local.list() }.getOrDefault(emptyList()).sortedByDescending { it.name }
     suspend fun listFolder(): List<StoredBackup> =
         folderUri?.let { runCatching { folderFactory(Uri.parse(it)).list() }.getOrDefault(emptyList()) }.orEmpty().sortedByDescending { it.name }
+
+    suspend fun readCloudFile(): ByteArray? = cloudFileUri?.let { fileFactory(Uri.parse(it)).read("") }
+
+    /** Writes a fresh encrypted backup to a private cache file and returns it, ready to hand to the system "Share" sheet (any cloud app, e-mail, USB…). */
+    suspend fun createShareFile(): java.io.File {
+        val bytes = service.createEncryptedBackup(secrets.getOrCreate())
+        val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
+        dir.listFiles()?.filter { it.name.endsWith(BACKUP_EXT) }?.forEach { it.delete() }
+        return java.io.File(dir, fileName()).also { it.writeBytes(bytes) }
+    }
 
     suspend fun readLocal(name: String): ByteArray? = local.read(name)
     suspend fun readFolder(name: String): ByteArray? = folderUri?.let { folderFactory(Uri.parse(it)).read(name) }
