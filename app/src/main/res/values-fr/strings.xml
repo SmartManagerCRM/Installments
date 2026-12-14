@@ -500,4 +500,24 @@
     <string name="backup_folder_title">Sauvegarde vers un dossier (avancé)</string>
     <string name="backup_cloud_steps">L’écran suivant est le sélecteur de fichiers d’Android. Il s’ouvre d’abord sur le stockage du téléphone.\n\n1. Touchez le menu ☰ (en haut à gauche, ou le menu « … »).\n2. Choisissez Google Drive, Dropbox ou OneDrive dans la liste (votre compte connecté y apparaît).\n3. Ouvrez le dossier voulu et touchez Enregistrer.\n\nSi votre application cloud n’est pas dans la liste, ouvrez-la une fois et connectez-vous, ou utilisez « Envoyer une copie vers… ».</string>
     <string name="backup_cloud_open_picker">Ouvrir le sélecteur</string>
+    <string name="ai_open">Assistant IA</string>
+    <string name="ai_title">Assistant IA</string>
+    <string name="ai_clear">Nouvelle conversation</string>
+    <string name="ai_welcome">Bonjour ! Je peux répondre à vos questions sur vos clients, contrats, paiements et échéances en retard, et faire des calculs pour vous.</string>
+    <string name="ai_try">Essayez par exemple :</string>
+    <string name="ai_q_overdue">Qui est en retard aujourd’hui ?</string>
+    <string name="ai_q_summary">Fais-moi un résumé de mon activité</string>
+    <string name="ai_q_week">Quelles échéances dans les 7 prochains jours ?</string>
+    <string name="ai_q_top">Qui me doit le plus ?</string>
+    <string name="ai_thinking">Réflexion…</string>
+    <string name="ai_hint">Posez une question sur votre activité…</string>
+    <string name="ai_send">Envoyer</string>
+    <string name="ai_disclaimer">L’assistant lit seulement vos données et peut se tromper : vérifiez les chiffres importants.</string>
+    <string name="ai_consent_title">Avant de commencer</string>
+    <string name="ai_consent_body">L’assistant est gratuit. Pour répondre, votre question et le petit résultat de chaque recherche qu’il demande à l’application (par exemple la liste des clients en retard) sont envoyés au service d’assistant SmartManager et traités par Cloudflare AI. Votre base de données entière n’est jamais envoyée, rien n’est conservé sur le serveur et l’assistant ne peut pas modifier vos données. Internet est nécessaire. Vous pouvez arrêter à tout moment.</string>
+    <string name="ai_consent_ok">J’ai compris, activer l’assistant</string>
+    <string name="ai_err_network">Pas de connexion. Vérifiez internet et réessayez.</string>
+    <string name="ai_err_limit">Vous avez atteint la limite gratuite de questions pour aujourd’hui. Réessayez demain.</string>
+    <string name="ai_err_unavailable">L’assistant gratuit est occupé ou indisponible. Réessayez plus tard.</string>
+    <string name="ai_err_generic">Une erreur est survenue. Réessayez.</string>
 </resources>

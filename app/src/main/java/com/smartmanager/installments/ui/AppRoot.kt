@@ -132,7 +132,8 @@ internal fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState, li
             }
         },
     ) { padding ->
-        Row(Modifier.padding(padding).fillMaxSize()) {
+      Box(Modifier.padding(padding).fillMaxSize()) {
+        Row(Modifier.fillMaxSize()) {
             if (wide && showBars) NavigationRail(containerColor = Brand.Surface) {
                 items.forEach { i ->
                     NavigationRailItem(
@@ -146,6 +147,12 @@ internal fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState, li
                 AppNavHost(nav, wide)
             }
         }
+        // Floating AI assistant bubble: bottom corner, on the main screens only (never over forms).
+        val assistant = LocalContainer.current.assistant
+        if (assistant != null && showBars) com.smartmanager.installments.ui.assistant.AssistantBubble(
+            assistant, Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp),
+        )
+      }
     }
 }
 

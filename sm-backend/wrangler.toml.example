@@ -16,3 +16,7 @@ TRIAL_DAYS = "7"
 GRACE_DAYS = "7"
 DEFAULT_PRODUCT_ID = "smartmanager.installments"
 # Secrets (wrangler secret put): ENTITLEMENT_SIGNING_KEY, APP_SECRET, RESEND_API_KEY, DODO_API_KEY, DODO_WEBHOOK_SECRET, ADMIN_TOKENS
+
+# Free AI assistant (Cloudflare Workers AI, free daily allowance)
+[ai]
+binding = "AI"

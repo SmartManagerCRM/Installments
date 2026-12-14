@@ -500,4 +500,24 @@
     <string name="backup_folder_title">Backup to a folder (advanced)</string>
     <string name="backup_cloud_steps">The next screen is Android\'s file picker. It starts on the phone\'s own storage.\n\n1. Tap the ☰ menu (top-left, or the “…” menu).\n2. Choose Google Drive, Dropbox or OneDrive from the list (your signed-in account appears there).\n3. Open the folder you want and tap Save.\n\nIf your cloud app is not in the list, open that app once and sign in, or use “Send a copy to…” instead.</string>
     <string name="backup_cloud_open_picker">Open the picker</string>
+    <string name="ai_open">AI business assistant</string>
+    <string name="ai_title">AI assistant</string>
+    <string name="ai_clear">New conversation</string>
+    <string name="ai_welcome">Hello! I can answer questions about your customers, contracts, payments and overdue installments, and do calculations for you.</string>
+    <string name="ai_try">Try one of these:</string>
+    <string name="ai_q_overdue">Who is overdue today?</string>
+    <string name="ai_q_summary">Give me a summary of my business</string>
+    <string name="ai_q_week">What is due in the next 7 days?</string>
+    <string name="ai_q_top">Who owes me the most?</string>
+    <string name="ai_thinking">Thinking…</string>
+    <string name="ai_hint">Ask about your business…</string>
+    <string name="ai_send">Send</string>
+    <string name="ai_disclaimer">The assistant only reads your data and can make mistakes: check important figures.</string>
+    <string name="ai_consent_title">Before you start</string>
+    <string name="ai_consent_body">The assistant is free. To answer, your question and the small result of each lookup it asks the app to make (for example the list of overdue customers) are sent to the SmartManager assistant service and processed by Cloudflare AI. Your whole database is never uploaded, nothing is stored on the server, and the assistant cannot change your data. Internet is required. You can stop at any time.</string>
+    <string name="ai_consent_ok">I understand, enable the assistant</string>
+    <string name="ai_err_network">No connection. Check your internet and try again.</string>
+    <string name="ai_err_limit">You have reached today\'s free limit of questions. Please try again tomorrow.</string>
+    <string name="ai_err_unavailable">The free assistant is busy or unavailable right now. Please try again later.</string>
+    <string name="ai_err_generic">Something went wrong. Please try again.</string>
 </resources>

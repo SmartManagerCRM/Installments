@@ -500,4 +500,24 @@
     <string name="backup_folder_title">نسخ إلى مجلد (متقدم)</string>
     <string name="backup_cloud_steps">الشاشة التالية هي منتقي الملفات في أندرويد، وتبدأ من تخزين الهاتف نفسه.\n\n١. اضغط على قائمة ☰ (أعلى اليسار، أو قائمة «…»).\n٢. اختر Google Drive أو Dropbox أو OneDrive من القائمة (يظهر حسابك المسجَّل فيها).\n٣. افتح المجلد المطلوب واضغط حفظ.\n\nإذا لم يظهر تطبيق السحابة في القائمة فافتحه مرة واحدة وسجّل الدخول، أو استخدم «إرسال نسخة إلى…».</string>
     <string name="backup_cloud_open_picker">فتح المنتقي</string>
+    <string name="ai_open">المساعد الذكي للأعمال</string>
+    <string name="ai_title">المساعد الذكي</string>
+    <string name="ai_clear">محادثة جديدة</string>
+    <string name="ai_welcome">مرحبًا! يمكنني الإجابة عن أسئلتك حول العملاء والعقود والدفعات والأقساط المتأخرة، وإجراء الحسابات لك.</string>
+    <string name="ai_try">جرّب مثلًا:</string>
+    <string name="ai_q_overdue">من المتأخر عن الدفع اليوم؟</string>
+    <string name="ai_q_summary">أعطني ملخصًا عن عملي</string>
+    <string name="ai_q_week">ما الأقساط المستحقة خلال 7 أيام؟</string>
+    <string name="ai_q_top">من عليه أكبر مبلغ؟</string>
+    <string name="ai_thinking">جارٍ التفكير…</string>
+    <string name="ai_hint">اسأل عن عملك…</string>
+    <string name="ai_send">إرسال</string>
+    <string name="ai_disclaimer">المساعد يقرأ بياناتك فقط وقد يخطئ: تحقّق من الأرقام المهمة.</string>
+    <string name="ai_consent_title">قبل البدء</string>
+    <string name="ai_consent_body">المساعد مجاني. للإجابة يُرسَل سؤالك ونتيجة صغيرة لكل استعلام يطلبه من التطبيق (مثل قائمة العملاء المتأخرين) إلى خدمة مساعد SmartManager وتعالجها Cloudflare AI. لا تُرفع قاعدة بياناتك كاملة أبدًا، ولا يُحفظ شيء على الخادم، ولا يستطيع المساعد تعديل بياناتك. يلزم الاتصال بالإنترنت. يمكنك الإيقاف في أي وقت.</string>
+    <string name="ai_consent_ok">فهمت، فعّل المساعد</string>
+    <string name="ai_err_network">لا يوجد اتصال. تحقق من الإنترنت وحاول مجددًا.</string>
+    <string name="ai_err_limit">بلغت حد الأسئلة المجانية لهذا اليوم. حاول غدًا.</string>
+    <string name="ai_err_unavailable">المساعد المجاني مشغول أو غير متاح الآن. حاول لاحقًا.</string>
+    <string name="ai_err_generic">حدث خطأ. حاول مرة أخرى.</string>
 </resources>

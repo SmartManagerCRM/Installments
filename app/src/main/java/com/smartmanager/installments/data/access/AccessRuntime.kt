@@ -210,6 +210,10 @@ class AccessRuntime(
         busy(false)
     }
 
+    /** Credentials the AI assistant uses to identify this installation to the backend (same as for the trial). */
+    fun assistantCredentials(): Pair<String, String> = installationId to deviceKey
+    suspend fun registerNow() = sync(force = true)
+
     val reminder: Reminder get() = _state.value.decision.reminder
     val signedIn: Boolean get() = token() != null
 

@@ -583,6 +583,75 @@ async function setTrial(){try{await api('/products/smartmanager.installments/tri
 
 const RETURN_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartManager</title><style>body{font:16px system-ui;margin:0;padding:24px;max-width:480px;margin:auto}</style></head><body><h1>Thank you</h1><p>You can close this page and go back to the SmartManager app. Your activation is confirmed automatically once the payment provider confirms the payment to our server — this page itself does not activate anything.</p></body></html>`;
 
+
+// ------------------------------------------------------------------ free AI business assistant (Cloudflare Workers AI)
+/**
+ * The AI never sees the shop's database. It can only ASK the app to run these read-only tools on the phone; the app sends back the
+ * small result (already formatted) and the model writes the answer. Nothing is stored here: no prompts, no answers, no tool results.
+ */
+export const ASSISTANT_TOOLS = [
+  { name: 'get_business_summary', description: 'Overall numbers: customers, active contracts, total outstanding balance, overdue amount and count, money collected this month, per currency.', parameters: { type: 'object', properties: {}, required: [] } },
+  { name: 'search_customers', description: 'Find customers by name or phone. Returns id, name, phone, outstanding balance, overdue amount.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'part of the name or phone number' } }, required: ['query'] } },
+  { name: 'get_customer', description: 'Full details of one customer: contracts, balances, overdue installments, recent payments, promises.', parameters: { type: 'object', properties: { customer_id: { type: 'string', description: 'id returned by search_customers' } }, required: ['customer_id'] } },
+  { name: 'list_overdue', description: 'Overdue installments (due date passed, not fully paid), oldest first, with customer, contract, days late and amount.', parameters: { type: 'object', properties: { limit: { type: 'number', description: 'max rows, default 15' } }, required: [] } },
+  { name: 'list_upcoming', description: 'Installments falling due in the next N days.', parameters: { type: 'object', properties: { days: { type: 'number', description: 'number of days ahead, default 7' }, limit: { type: 'number' } }, required: [] } },
+  { name: 'get_collections', description: 'Money collected between two dates (inclusive), total and by payment method, per currency.', parameters: { type: 'object', properties: { from: { type: 'string', description: 'YYYY-MM-DD' }, to: { type: 'string', description: 'YYYY-MM-DD' } }, required: ['from', 'to'] } },
+  { name: 'get_contract', description: 'One contract by its number (e.g. C-2026-0001): customer, amounts, status, schedule with paid/unpaid per installment.', parameters: { type: 'object', properties: { number: { type: 'string' } }, required: ['number'] } },
+  { name: 'top_debtors', description: 'Customers with the highest outstanding balance.', parameters: { type: 'object', properties: { limit: { type: 'number' } }, required: [] } },
+  { name: 'calculate', description: 'Evaluate an arithmetic expression exactly (+ - * / parentheses, decimals, % as /100). Use it for any calculation instead of computing in your head.', parameters: { type: 'object', properties: { expression: { type: 'string' } }, required: ['expression'] } },
+];
+const TOOL_NAMES = new Set(ASSISTANT_TOOLS.map((t) => t.name));
+const ASSISTANT_SYSTEM = `You are the SmartManager business assistant inside an installment-sales app used by shop owners.
+Rules:
+- You can only READ data, through the tools. You cannot change anything. Never claim you changed or sent something.
+- Get facts with the tools. Never invent customers, amounts or dates. If the tools return nothing, say so plainly.
+- Amounts in tool results are already formatted with their currency: copy them exactly. Use the calculate tool for any arithmetic.
+- Answer in the same language as the user (Arabic, French or English). Be short and clear. Use short lists for several rows.
+- If the question is not about the user's business or this app, politely say you can only help with their business data and the app.`;
+
+async function assistantChat(request, store, env, ip, now) {
+  const body = await readJson(request);
+  const inst = await store.installation(String(body.installationId || ''));
+  if (!inst) throw new HttpError('unknown_installation', 404);
+  const keyHash = await sha256Hex(`${env.APP_SECRET}|dev|${inst.product_id}|${body.deviceKey}`);
+  if (!constantTimeEqual(keyHash, inst.device_key_hash)) throw new HttpError('unauthorized', 401);
+  if (!env.AI) throw new HttpError('assistant_not_configured', 503);
+  const day = 86_400_000;
+  if (!(await store.rateHit('ai-inst:' + inst.id, day, Number(env.ASSISTANT_DAILY_LIMIT || 60), now))) throw new HttpError('daily_limit', 429);
+  if (!(await store.rateHit('ai-ip:' + ip, day, 400, now))) throw new HttpError('daily_limit', 429);
+
+  const msgs = Array.isArray(body.messages) ? body.messages : [];
+  if (msgs.length < 1 || msgs.length > 40) throw new HttpError('bad_request');
+  let total = 0; const clean = [];
+  for (const m of msgs) {
+    if (!m || !['user', 'assistant', 'tool'].includes(m.role)) throw new HttpError('bad_request');
+    const content = typeof m.content === 'string' ? m.content : '';
+    total += content.length; if (content.length > 12_000 || total > 80_000) throw new HttpError('too_large', 413);
+    const o = { role: m.role, content };
+    if (m.role === 'tool') o.tool_call_id = String(m.tool_call_id || '').slice(0, 80);
+    if (m.role === 'assistant' && Array.isArray(m.tool_calls)) {
+      o.tool_calls = m.tool_calls.filter((c) => c && c.function && TOOL_NAMES.has(c.function.name)).slice(0, 4)
+        .map((c, i) => ({ id: String(c.id || 'call_' + i).slice(0, 80), type: 'function', function: { name: c.function.name, arguments: typeof c.function.arguments === 'string' ? c.function.arguments.slice(0, 2000) : JSON.stringify(c.function.arguments || {}) } }));
+    }
+    clean.push(o);
+  }
+  const lang = ['ar', 'fr', 'en'].includes(body.language) ? body.language : 'en';
+  const system = ASSISTANT_SYSTEM + `\nThe app language is "${lang}"; today is ${new Date(now).toISOString().slice(0, 10)}.`;
+  let res;
+  try {
+    res = await env.AI.run(env.ASSISTANT_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [{ role: 'system', content: system }, ...clean], tools: ASSISTANT_TOOLS, max_tokens: 700 });
+  } catch (e) {
+    // Free daily allowance of Workers AI used up, or the model is busy: the app shows a friendly "try later".
+    throw new HttpError('assistant_unavailable', 503);
+  }
+  const m = (res && res.choices && res.choices[0] && res.choices[0].message) || { content: res && res.response, tool_calls: res && res.tool_calls };
+  const calls = (Array.isArray(m.tool_calls) ? m.tool_calls : []).map((c, i) => {
+    const fn = c.function || c; const args = fn.arguments;
+    return { id: String(c.id || 'call_' + i), type: 'function', function: { name: fn.name, arguments: typeof args === 'string' ? args : JSON.stringify(args || {}) } };
+  }).filter((c) => TOOL_NAMES.has(c.function.name)).slice(0, 4);
+  return { message: { role: 'assistant', content: typeof m.content === 'string' ? m.content : '', tool_calls: calls } };
+}
+
 // ------------------------------------------------------------------ router
 async function readJson(request) {
   const text = await request.text();
@@ -623,6 +692,7 @@ export async function handleRequest(request, env, deps = {}) {
       const { payload, envelope } = await signedEntitlementFor(store, env, inst, now);
       return json({ entitlement: envelope, summary: payload });
     }
+    if (method === 'POST' && p === '/v1/assistant/chat') return json(await assistantChat(request, store, env, ip, now));
     if (method === 'POST' && p === '/v1/auth/otp/request') return json(await otpRequest(store, env, fetchFn, await readJson(request), ip, now));
     if (method === 'POST' && p === '/v1/auth/otp/verify') {
       const body = await readJson(request);

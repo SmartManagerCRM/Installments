@@ -49,6 +49,13 @@ class AppContainer(
     /** Optional accounts + server trial + payments (direct edition). Null unless a backend URL AND its public key are built in. */
     val access: com.smartmanager.installments.data.access.AccessRuntime? =
         if (edition == null) AccessFactory.create(context, secrets, clock, license) else null
+    /** Free AI business assistant (only where the backend is configured: it runs on the backend's Cloudflare Workers AI). */
+    val assistant: com.smartmanager.installments.data.assistant.AssistantController? = access?.let { a ->
+        val api = com.smartmanager.installments.core.assistant.AssistantApi(BuildConfig.ACTIVATION_URL)
+        if (api.configured) com.smartmanager.installments.data.assistant.AssistantController(
+            context, api, com.smartmanager.installments.data.assistant.AssistantTools(db, clock), a,
+        ) else null
+    }
     private val writeGuard = edition?.writeGuard
         ?: access?.let { a -> WriteGuard { if (!a.granted.value) license.writeGuard.check() } }  // legacy license OR entitlement
         ?: license.writeGuard
