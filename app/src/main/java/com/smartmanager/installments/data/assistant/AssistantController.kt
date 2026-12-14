@@ -61,9 +61,10 @@ class AssistantController(
                 withContext(Dispatchers.IO) { access.registerNow() }
                 out = withContext(Dispatchers.IO) { agent.ask(history, q, inst, key, language) }
             }
-            if (out.answer != null) {
+            val answer = out.answer
+            if (answer != null) {
                 history = out.messages
-                _state.value = _state.value.copy(messages = _state.value.messages + UiMsg(false, out.answer), busy = false)
+                _state.value = _state.value.copy(messages = _state.value.messages + UiMsg(false, answer), busy = false)
             } else {
                 _state.value = _state.value.copy(busy = false, error = out.error ?: AssistantError.SERVER)
             }
