@@ -520,4 +520,7 @@
     <string name="ai_err_limit">بلغت حد الأسئلة المجانية لهذا اليوم. حاول غدًا.</string>
     <string name="ai_err_unavailable">المساعد المجاني مشغول أو غير متاح الآن. حاول لاحقًا.</string>
     <string name="ai_err_generic">حدث خطأ. حاول مرة أخرى.</string>
+    <string name="ai_voice">اطرح سؤالك بصوتك</string>
+    <string name="ai_voice_prompt">اسأل عن عملك…</string>
+    <string name="ai_voice_missing">الإدخال الصوتي غير متاح على هذا الهاتف (لا يوجد تطبيق للتعرف على الكلام).</string>
 </resources>

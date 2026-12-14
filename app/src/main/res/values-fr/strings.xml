@@ -520,4 +520,7 @@
     <string name="ai_err_limit">Vous avez atteint la limite gratuite de questions pour aujourd’hui. Réessayez demain.</string>
     <string name="ai_err_unavailable">L’assistant gratuit est occupé ou indisponible. Réessayez plus tard.</string>
     <string name="ai_err_generic">Une erreur est survenue. Réessayez.</string>
+    <string name="ai_voice">Dicter votre question</string>
+    <string name="ai_voice_prompt">Posez votre question…</string>
+    <string name="ai_voice_missing">La saisie vocale n’est pas disponible sur ce téléphone (aucune application de reconnaissance vocale).</string>
 </resources>

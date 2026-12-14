@@ -520,4 +520,7 @@
     <string name="ai_err_limit">You have reached today\'s free limit of questions. Please try again tomorrow.</string>
     <string name="ai_err_unavailable">The free assistant is busy or unavailable right now. Please try again later.</string>
     <string name="ai_err_generic">Something went wrong. Please try again.</string>
+    <string name="ai_voice">Speak your question</string>
+    <string name="ai_voice_prompt">Ask about your business…</string>
+    <string name="ai_voice_missing">Voice input is not available on this phone (no speech recognition app found).</string>
 </resources>

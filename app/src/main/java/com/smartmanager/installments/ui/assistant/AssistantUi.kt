@@ -19,6 +19,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,6 +95,24 @@ private fun AssistantChat(c: AssistantController, onClose: () -> Unit) {
     val lang = LocalConfiguration.current.locales[0].language.let { if (it in listOf("ar", "fr")) it else "en" }
     var input by rememberSaveable { mutableStateOf("") }
     val list = rememberLazyListState()
+    val ctx = LocalContext.current
+    var voiceMissing by remember { mutableStateOf(false) }
+    // Voice input uses Android's own speech recogniser screen (free, no extra permission, Arabic / French / English).
+    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val text = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!text.isNullOrBlank()) input = text // the owner can check or correct it before sending
+        }
+    }
+    val listen = {
+        val tag = when (lang) { "ar" -> "ar"; "fr" -> "fr-FR"; else -> "en-US" }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, tag); putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, tag)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, ctx.getString(R.string.ai_voice_prompt)); putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        try { voiceMissing = false; speech.launch(intent) } catch (e: Exception) { voiceMissing = true }
+    }
     LaunchedEffect(s.messages.size, s.busy) { if (s.messages.isNotEmpty()) list.animateScrollToItem(s.messages.size) }
 
     Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).imePadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
@@ -116,10 +141,12 @@ private fun AssistantChat(c: AssistantController, onClose: () -> Unit) {
         }
         Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Field(input, { input = it }, stringResource(R.string.ai_hint), singleLine = false) }
+            IconButton(onClick = listen, enabled = !s.busy) { Icon(Icons.Filled.Mic, stringResource(R.string.ai_voice), tint = if (s.busy) Brand.Muted else Brand.Purple) }
             IconButton(onClick = { c.send(input, lang); input = "" }, enabled = input.isNotBlank() && !s.busy) {
                 Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.ai_send), tint = if (input.isNotBlank() && !s.busy) Brand.Blue else Brand.Muted)
             }
         }
+        if (voiceMissing) Text(stringResource(R.string.ai_voice_missing), color = Brand.Red, style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.ai_disclaimer), color = Brand.Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(bottom = 8.dp))
     }
 }
