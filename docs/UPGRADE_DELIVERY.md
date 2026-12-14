@@ -52,3 +52,6 @@ Open `https://<worker>/admin`, sign in with your admin token. Search by e-mail /
 
 ## CI signing
 If the GitHub secrets `SMI_APP_KEY_FILE` (contents of your `.smiapp`) and `SMI_APP_KEY_PASSPHRASE` exist, CI publishes `SmartManagerInstallments-customer-SIGNED.apk` on the `ci-artifacts` branch (signed with your own app key, verified with apksigner). Without them the customer APK stays unsigned.
+
+## Cloud backup (Drive / Dropbox / OneDrive)
+"Connect a cloud file" uses Android's Save-as picker (works with any installed storage app, including Google Drive, which does not support folder picking). Each backup overwrites that file. "Send a copy to…" shares an encrypted backup to any app. Direct in-app sign-in to a cloud provider is not built (needs a provider app registration/client ID).
