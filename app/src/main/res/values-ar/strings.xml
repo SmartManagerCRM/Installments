@@ -523,4 +523,16 @@
     <string name="ai_voice">اطرح سؤالك بصوتك</string>
     <string name="ai_voice_prompt">اسأل عن عملك…</string>
     <string name="ai_voice_missing">الإدخال الصوتي غير متاح على هذا الهاتف (لا يوجد تطبيق للتعرف على الكلام).</string>
+    <string name="upd_title">تحديثات التطبيق</string>
+    <string name="upd_explain">عندما يتوفر إصدار جديد يمكنك تثبيته من هنا بضغطتين. تبقى بياناتك على هاتفك.</string>
+    <string name="upd_available">الإصدار %1$s متوفر</string>
+    <string name="upd_update_now">حدّث الآن</string>
+    <string name="upd_later">لاحقًا</string>
+    <string name="upd_downloading">جارٍ التنزيل… %1$d%%</string>
+    <string name="upd_check">التحقق من التحديثات</string>
+    <string name="upd_up_to_date">لديك أحدث إصدار.</string>
+    <string name="upd_err_network">تعذّر تنزيل التحديث. تحقق من الإنترنت وحاول مجددًا.</string>
+    <string name="upd_err_corrupt">الملف الذي تم تنزيله تالف. حاول مرة أخرى.</string>
+    <string name="upd_err_permission">اسمح لـ SmartManager بتثبيت التحديثات في الشاشة التي فُتحت للتو، ثم اضغط «حدّث الآن» مرة أخرى.</string>
+    <string name="upd_err_install">تعذّر فتح المثبّت. حاول مرة أخرى.</string>
 </resources>

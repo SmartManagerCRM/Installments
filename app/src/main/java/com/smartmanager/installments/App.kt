@@ -56,6 +56,10 @@ class AppContainer(
             context, api, com.smartmanager.installments.data.assistant.AssistantTools(db, clock), a,
         ) else null
     }
+    /** In-app updates for the directly distributed APK (never in the Google Play edition, which updates through Google Play). */
+    val updates: com.smartmanager.installments.data.update.UpdateManager? =
+        if (edition == null && BuildConfig.UPDATE_FEED_URL.isNotBlank())
+            com.smartmanager.installments.data.update.UpdateManager(context, BuildConfig.VERSION_CODE.toLong(), BuildConfig.UPDATE_FEED_URL) else null
     private val writeGuard = edition?.writeGuard
         ?: access?.let { a -> WriteGuard { if (!a.granted.value) license.writeGuard.check() } }  // legacy license OR entitlement
         ?: license.writeGuard

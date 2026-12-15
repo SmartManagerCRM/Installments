@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -92,6 +93,7 @@ fun SettingsMenuScreen(onBack: () -> Unit, onSection: (String) -> Unit, onProduc
             if (edition != null) MenuItemText(Icons.Filled.VerifiedUser, edition.settingsTitle()) { onSection("license") }
             else MenuItem(Icons.Filled.VerifiedUser, R.string.license_info) { onSection("license") }
             if (BuildConfig.DEMO_DATA_ENABLED || hasDemo) MenuItem(Icons.Filled.Science, R.string.demo_data) { onSection("demo") }
+            if (c.updates != null) MenuItem(Icons.Filled.SystemUpdate, R.string.upd_title) { onSection("updates") }
             MenuItem(Icons.Filled.Info, R.string.about) { onSection("about") }
         }
     }
@@ -115,7 +117,7 @@ private fun MenuItemText(icon: ImageVector, label: String, onClick: () -> Unit) 
 fun SettingsSectionScreen(section: String, onBack: () -> Unit) {
     val title = when (section) {
         "business" -> R.string.business_profile; "backup" -> R.string.backup_restore; "language" -> R.string.language
-        "templates" -> R.string.reminder_templates; "account" -> R.string.acc_title; "license" -> R.string.license_info; "demo" -> R.string.demo_data; else -> R.string.about
+        "templates" -> R.string.reminder_templates; "account" -> R.string.acc_title; "updates" -> R.string.upd_title; "license" -> R.string.license_info; "demo" -> R.string.demo_data; else -> R.string.about
     }
     val edition = LocalContainer.current.edition
     Column {
@@ -123,6 +125,7 @@ fun SettingsSectionScreen(section: String, onBack: () -> Unit) {
         when (section) {
             "business" -> BusinessSection()
             "backup" -> BackupSection()
+            "updates" -> LocalContainer.current.updates?.let { com.smartmanager.installments.ui.update.UpdateSection(it) }
             "account" -> LocalContainer.current.access?.let { com.smartmanager.installments.ui.access.AccountPlanSection(it) }
             "language" -> LanguageSection()
             "templates" -> TemplatesSection()

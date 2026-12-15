@@ -43,7 +43,7 @@ android {
         // otherwise it is 100 + the CI run number (monotonic), or 100 for local builds.
         versionCode = (findProperty("versionCode") as String? ?: System.getenv("VERSION_CODE"))?.toIntOrNull()
             ?: (100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0))
-        versionName = "1.0.0"
+        versionName = (findProperty("versionName") as String? ?: System.getenv("VERSION_NAME"))?.takeIf { it.isNotBlank() } ?: "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "PLAY_EDITION", "$playEdition")
         // Play edition settings (empty in the direct edition). Subscription id, verification backend and the Play public key come from the build.
@@ -53,6 +53,7 @@ android {
         buildConfigField("String", "PLAY_LICENSE_KEY", quoted(buildValue("playLicenseKey", "SMI_PLAY_LICENSE_KEY")))
         // Optional account / trial / payment backend for the DIRECT edition (sm-backend). Blank = feature off, legacy licensing only, no INTERNET permission.
         buildConfigField("String", "ACTIVATION_URL", quoted(buildValue("activationUrl", "SMI_ACTIVATION_URL"))) // debug/test builds: off unless given explicitly
+        buildConfigField("String", "UPDATE_FEED_URL", "\"\"") // release builds below point at the owner-approved release feed
         buildConfigField("String", "ACTIVATION_PRODUCT_ID", quoted(buildValue("activationProductId", "SMI_ACTIVATION_PRODUCT_ID").ifEmpty { "smartmanager.installments" }))
     }
 
@@ -94,6 +95,7 @@ android {
             buildConfigField("boolean", "DEMO_DATA_ENABLED", "false")
             // Customer (release) builds use the deployed activation backend (server trial, sign-in, upgrade). Disable with -PnoActivation.
             buildConfigField("String", "ACTIVATION_URL", quoted(releaseActivationUrl))
+            buildConfigField("String", "UPDATE_FEED_URL", quoted(if (playEdition || findProperty("noUpdates") != null) "" else "https://github.com/SmartManagerCRM/Installments/raw/ci-release/latest.json"))
             signingConfig = signingConfigs.findByName("release")
             ndk { debugSymbolLevel = "SYMBOL_TABLE" } // native symbols for Play Console crash reports (tiny: only AndroidX libraries ship .so files)
         }

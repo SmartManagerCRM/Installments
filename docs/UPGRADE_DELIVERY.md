@@ -55,3 +55,8 @@ If the GitHub secrets `SMI_APP_KEY_FILE` (contents of your `.smiapp`) and `SMI_A
 
 ## Cloud backup (Drive / Dropbox / OneDrive)
 "Connect a cloud file" uses Android's Save-as picker (works with any installed storage app, including Google Drive, which does not support folder picking). Each backup overwrites that file. "Send a copy to…" shares an encrypted backup to any app. Direct in-app sign-in to a cloud provider is not built (needs a provider app registration/client ID).
+
+## In-app updates (direct APK)
+* The app checks `https://github.com/SmartManagerCRM/Installments/raw/ci-release/latest.json` when opened (at most every 12 h) and shows "New version X is available — Update now / Later". Update now downloads the APK, verifies its SHA-256, and opens Android's installer (the customer confirms; the first time Android asks to allow installs from SmartManager). Android only accepts the update if it is signed with the same key as the installed app.
+* To release to customers: create a version tag (GitHub → Releases → Draft a new release → tag `v1.1.0` → Publish, with release notes in the description or an annotated tag message). CI builds, signs, verifies and publishes the feed to branch `ci-release`. Normal commits never reach customers.
+* Customers must install this first update-capable version manually once; later versions arrive in-app.

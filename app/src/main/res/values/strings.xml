@@ -523,4 +523,16 @@
     <string name="ai_voice">Speak your question</string>
     <string name="ai_voice_prompt">Ask about your business…</string>
     <string name="ai_voice_missing">Voice input is not available on this phone (no speech recognition app found).</string>
+    <string name="upd_title">App updates</string>
+    <string name="upd_explain">When a new version is ready you can install it here in two taps. Your data stays on your phone.</string>
+    <string name="upd_available">New version %1$s is available</string>
+    <string name="upd_update_now">Update now</string>
+    <string name="upd_later">Later</string>
+    <string name="upd_downloading">Downloading… %1$d%%</string>
+    <string name="upd_check">Check for updates</string>
+    <string name="upd_up_to_date">You have the latest version.</string>
+    <string name="upd_err_network">Could not download the update. Check your internet and try again.</string>
+    <string name="upd_err_corrupt">The downloaded file is damaged. Please try again.</string>
+    <string name="upd_err_permission">Allow SmartManager to install updates in the screen that just opened, then tap Update now again.</string>
+    <string name="upd_err_install">Could not open the installer. Please try again.</string>
 </resources>

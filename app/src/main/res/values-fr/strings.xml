@@ -523,4 +523,16 @@
     <string name="ai_voice">Dicter votre question</string>
     <string name="ai_voice_prompt">Posez votre question…</string>
     <string name="ai_voice_missing">La saisie vocale n’est pas disponible sur ce téléphone (aucune application de reconnaissance vocale).</string>
+    <string name="upd_title">Mises à jour</string>
+    <string name="upd_explain">Quand une nouvelle version est prête, vous pouvez l’installer ici en deux touches. Vos données restent sur votre téléphone.</string>
+    <string name="upd_available">La version %1$s est disponible</string>
+    <string name="upd_update_now">Mettre à jour</string>
+    <string name="upd_later">Plus tard</string>
+    <string name="upd_downloading">Téléchargement… %1$d%%</string>
+    <string name="upd_check">Rechercher des mises à jour</string>
+    <string name="upd_up_to_date">Vous avez la dernière version.</string>
+    <string name="upd_err_network">Impossible de télécharger la mise à jour. Vérifiez internet et réessayez.</string>
+    <string name="upd_err_corrupt">Le fichier téléchargé est endommagé. Réessayez.</string>
+    <string name="upd_err_permission">Autorisez SmartManager à installer des mises à jour dans l’écran qui vient de s’ouvrir, puis touchez à nouveau Mettre à jour.</string>
+    <string name="upd_err_install">Impossible d’ouvrir l’installateur. Réessayez.</string>
 </resources>

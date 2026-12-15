@@ -143,6 +143,7 @@ internal fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState, li
                 }
             }
             Column(Modifier.weight(1f).fillMaxSize()) {
+                LocalContainer.current.updates?.let { com.smartmanager.installments.ui.update.UpdateBanner(it) }
                 if (licenseBanner) LicenseBanner { nav.navigate(Routes.settingsSection("license")) }
                 AppNavHost(nav, wide)
             }
