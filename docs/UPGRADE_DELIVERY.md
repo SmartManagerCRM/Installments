@@ -58,5 +58,5 @@ If the GitHub secrets `SMI_APP_KEY_FILE` (contents of your `.smiapp`) and `SMI_A
 
 ## In-app updates (direct APK)
 * The app checks `https://github.com/SmartManagerCRM/Installments/raw/ci-release/latest.json` when opened (at most every 12 h) and shows "New version X is available — Update now / Later". Update now downloads the APK, verifies its SHA-256, and opens Android's installer (the customer confirms; the first time Android asks to allow installs from SmartManager). Android only accepts the update if it is signed with the same key as the installed app.
-* To release to customers: create a version tag (GitHub → Releases → Draft a new release → tag `v1.1.0` → Publish, with release notes in the description or an annotated tag message). CI builds, signs, verifies and publishes the feed to branch `ci-release`. Normal commits never reach customers.
+* To release to customers: push a version tag (`v1.1.0`) or a commit whose message contains `[release]` (the lines after the first become the release notes). CI builds, signs, verifies and publishes the feed to branch `ci-release`. Normal commits never reach customers.
 * Customers must install this first update-capable version manually once; later versions arrive in-app.
