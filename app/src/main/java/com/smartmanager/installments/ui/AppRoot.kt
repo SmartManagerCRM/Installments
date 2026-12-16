@@ -150,8 +150,12 @@ internal fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState, li
         }
         // Floating AI assistant bubble: bottom corner, on the main screens only (never over forms).
         val assistant = LocalContainer.current.assistant
+        // Always the PHYSICAL bottom-right corner (also in Arabic/RTL). In left-to-right languages the "+" buttons sit there too, so the bubble rides just above them.
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
         if (assistant != null && showBars) com.smartmanager.installments.ui.assistant.AssistantBubble(
-            assistant, Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp),
+            assistant,
+            if (rtl) Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(start = 16.dp, bottom = 16.dp)
+            else Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 16.dp, bottom = 88.dp),
         )
       }
     }
