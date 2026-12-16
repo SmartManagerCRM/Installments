@@ -16,6 +16,9 @@
  *   ADMIN_TOKENS               secret  JSON {"adminId":"<sha256 hex of that admin's token>"}
  *   PUBLIC_URL                 var     https origin of this worker (checkout return page)
  *   TRIAL_DAYS (7), GRACE_DAYS (7, subscriptions), SESSION_DAYS (90), DEFAULT_PRODUCT_ID
+ *
+ * Multi-product: one deployment serves every SmartManager app (smartmanager.installments, smartmanager.loyalty, ...). Products, plans,
+ * trial length, entitlements and the AI assistant's tool set are all per product.
  */
 
 const enc = new TextEncoder();
@@ -656,22 +659,24 @@ input,select,button{font:inherit;padding:9px 10px;border-radius:8px;border:1px s
 <div class="card"><h2>Manual activation</h2><div class="row"><input id="gmail" placeholder="Customer e-mail" type="email"><select id="gmode"><option value="lifetime">Lifetime</option><option value="30">30 days</option><option value="90">90 days</option><option value="custom">Custom days…</option><option value="until">Until date…</option><option value="extend">Extend by days…</option></select><input id="gval" placeholder="days or YYYY-MM-DD" style="max-width:170px"></div>
 <div class="row" style="margin-top:8px"><input id="gnote" placeholder="Note (why?)"><button onclick="grant()">Apply</button></div></div>
 <div id="detail"></div>
-<div class="card"><h2>Trial length</h2><div class="row"><input id="tdays" type="number" min="0" max="365" placeholder="days" style="max-width:120px"><button class="sec" onclick="setTrial()">Set for SmartManager Installments</button></div></div>
+<div class="card"><h2>Trial length</h2><div class="row"><input id="tdays" type="number" min="0" max="365" placeholder="days" style="max-width:120px"><select id="tprod"></select><button class="sec" onclick="setTrial()">Set trial length</button></div></div>
 </div></main>
 <script>
 let T=sessionStorage.getItem('t')||'';const $=id=>document.getElementById(id),msg=(t,bad)=>{$('msg').textContent=t||'';$('msg').className=bad?'bad':'ok'};
 const fmt=ms=>ms==null?'never':new Date(ms).toISOString().slice(0,16).replace('T',' ');
 async function api(p,opt={}){const r=await fetch('/admin/api'+p,{...opt,headers:{authorization:'Bearer '+T,'content-type':'application/json'}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
 function show(){$('login').hidden=!!T;$('app').hidden=!T}show();
+async function loadProducts(){const c=await api('/config');$('tprod').innerHTML=c.products.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')}
 let UOFF=0;const UL=25;
-async function stats(){try{const j=await api('/stats');$('stats').innerHTML=[['Installations',j.installations],['New today',j.newToday],['New 7 days',j.new7d],['Active 7 days',j.active7d],['Signed in',j.signedIn],['In trial',j.trialsRunning],['Paid customers',j.paidCustomers]].map(x=>'<span class="pill"><b>'+x[1]+'</b> '+x[0]+'</span>').join(' ')}catch(e){}}
+async function stats(){try{const j=await api('/stats');$('stats').innerHTML=[['Users (devices)',j.installations],['New today',j.newToday],['New 7 days',j.new7d],['Active 7 days',j.active7d],['Signed in',j.signedIn],['In trial',j.trialsRunning],['Paid customers',j.paidCustomers]].map(x=>'<span class="pill"><b>'+x[1]+'</b> '+x[0]+'</span>').join(' ')}catch(e){}}
 async function users(dir){if(dir===0)UOFF=0;else UOFF=Math.max(0,UOFF+dir*UL);try{const j=await api('/users?limit='+UL+'&offset='+UOFF+'&filter='+$('ufilter').value+'&q='+encodeURIComponent($('uq').value));
 $('ulist').innerHTML='<table><tr><th>First opened</th><th>Last active</th><th>Status</th><th>E-mail</th><th>App</th><th>Platform</th><th>Trial ends</th><th>Installation</th><th></th></tr>'+j.users.map(u=>'<tr><td>'+fmt(u.firstSeen)+'</td><td>'+fmt(u.lastSeen)+'</td><td><span class="pill '+(u.status==='paid'?'ok':u.status==='trial_expired'?'bad':'')+'">'+u.status.replace('_',' ')+'</span></td><td>'+esc(u.email||'anonymous')+'</td><td>'+esc(u.appVersion)+'</td><td>'+esc(u.platform)+'</td><td>'+(u.lifetime?'lifetime':fmt(u.trialExpiresAt))+'</td><td>'+esc(u.installationId)+'</td><td>'+(u.customerId?'<button class="sec" onclick="open_(\\''+esc(u.customerId)+'\\')">Open</button>':'')+'</td></tr>').join('')+'</table>';
 $('upage').textContent=(j.total?UOFF+1:0)+'-'+Math.min(UOFF+UL,j.total)+' of '+j.total;$('uprev').disabled=UOFF===0;$('unext').disabled=UOFF+UL>=j.total;$('live').textContent='live - updated '+new Date().toLocaleTimeString()}catch(e){msg(e.message,1)}}
 function live(){if(T&&!document.hidden){stats();if(UOFF===0)users(0)}}
 setInterval(live,15000);
 if(T)setTimeout(live,300);live();
-async function signin(){T=$('tok').value.trim();try{await api('/config');sessionStorage.setItem('t',T);msg('');show();live()}catch(e){T='';msg('Sign-in failed',1)}}
+
+async function signin(){T=$('tok').value.trim();try{await loadProducts();sessionStorage.setItem('t',T);msg('');show();live()}catch(e){T='';msg('Sign-in failed',1)}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function search(){try{const j=await api('/search?q='+encodeURIComponent($('q').value));$('results').innerHTML='<table><tr><th>E-mail</th><th>Verified</th><th>Created</th><th></th></tr>'+j.customers.map(c=>'<tr><td>'+esc(c.email)+'</td><td>'+(c.emailVerified?'yes':'no')+'</td><td>'+fmt(c.createdAt)+'</td><td><button class="sec" onclick="open_(\\''+esc(c.id)+'\\')">Open</button></td></tr>').join('')+'</table>'}catch(e){msg(e.message,1)}}
 async function open_(id){try{const d=await api('/customers/'+id);window._c=d.customer;$('gmail').value=d.customer.email;
@@ -687,7 +692,8 @@ async function note(){try{await api('/customers/'+window._c.id+'/note',{method:'
 async function grant(){const m=$('gmode').value,v=$('gval').value.trim();let b={email:$('gmail').value,note:$('gnote').value};
 if(m==='lifetime')b.mode='lifetime';else if(m==='30'||m==='90'){b.mode='days';b.days=+m}else if(m==='custom'){b.mode='days';b.days=+v}else if(m==='until'){b.mode='until';b.until=v+'T23:59:59Z'}else{b.mode='extend';b.days=+v}
 if(!confirm('Apply "'+$('gmode').selectedOptions[0].text+'" to '+b.email+'?'))return;try{const r=await api('/grant',{method:'POST',body:JSON.stringify(b)});msg('Activated');open_(r.customerId||window._c.id)}catch(e){msg(e.message,1)}}
-async function setTrial(){try{await api('/products/smartmanager.installments/trial',{method:'POST',body:JSON.stringify({trialDays:+$('tdays').value,note:'trial length'})});msg('Trial length updated')}catch(e){msg(e.message,1)}}
+if(T)loadProducts().catch(()=>{});
+async function setTrial(){try{await api('/products/'+$('tprod').value+'/trial',{method:'POST',body:JSON.stringify({trialDays:+$('tdays').value,note:'trial length'})});msg('Trial length updated')}catch(e){msg(e.message,1)}}
 </script></body></html>`;
 
 const RETURN_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartManager</title><style>body{font:16px system-ui;margin:0;padding:24px;max-width:480px;margin:auto}</style></head><body><h1>Thank you</h1><p>You can close this page and go back to the SmartManager app. Your activation is confirmed automatically once the payment provider confirms the payment to our server — this page itself does not activate anything.</p></body></html>`;
@@ -698,7 +704,7 @@ const RETURN_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name
  * The AI never sees the shop's database. It can only ASK the app to run these read-only tools on the phone; the app sends back the
  * small result (already formatted) and the model writes the answer. Nothing is stored here: no prompts, no answers, no tool results.
  */
-export const ASSISTANT_TOOLS = [
+export const INSTALLMENTS_TOOLS = [
   { name: 'get_business_summary', description: 'Overall numbers: customers, active contracts, total outstanding balance, overdue amount and count, money collected this month, per currency.', parameters: { type: 'object', properties: {}, required: [] } },
   { name: 'search_customers', description: 'Find customers by name or phone. Returns id, name, phone, outstanding balance, overdue amount.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'part of the name or phone number' } }, required: ['query'] } },
   { name: 'get_customer', description: 'Full details of one customer: contracts, balances, overdue installments, recent payments, promises.', parameters: { type: 'object', properties: { customer_id: { type: 'string', description: 'id returned by search_customers' } }, required: ['customer_id'] } },
@@ -709,8 +715,8 @@ export const ASSISTANT_TOOLS = [
   { name: 'top_debtors', description: 'Customers with the highest outstanding balance.', parameters: { type: 'object', properties: { limit: { type: 'number' } }, required: [] } },
   { name: 'calculate', description: 'Evaluate an arithmetic expression exactly (+ - * / parentheses, decimals, % as /100). Use it for any calculation instead of computing in your head.', parameters: { type: 'object', properties: { expression: { type: 'string' } }, required: ['expression'] } },
 ];
-const TOOL_NAMES = new Set(ASSISTANT_TOOLS.map((t) => t.name));
-const ASSISTANT_SYSTEM = `You are the SmartManager business assistant inside an installment-sales app used by shop owners.
+export const ASSISTANT_TOOLS = INSTALLMENTS_TOOLS; // kept for backwards compatibility
+const INSTALLMENTS_SYSTEM = `You are the SmartManager business assistant inside an installment-sales app used by shop owners.
 Rules:
 - You can only READ data, through the tools. You cannot change anything. Never claim you changed or sent something.
 - Get facts with the tools. Never invent customers, amounts or dates. If the tools return nothing, say so plainly.
@@ -718,13 +724,50 @@ Rules:
 - Answer in the same language as the user (Arabic, French or English). Be short and clear. Use short lists for several rows.
 - If the question is not about the user's business or this app, politely say you can only help with their business data and the app.`;
 
+
+const tool = (name, description, properties = {}, required = []) => ({ name, description, parameters: { type: 'object', properties, required } });
+const num = (description) => ({ type: 'number', description });
+const str = (description) => ({ type: 'string', description });
+export const LOYALTY_TOOLS = [
+  tool('get_business_summary', 'Overall numbers: customers, how many are active / at risk / may be inactive / new, rewards ready to redeem, follow-ups due, points outstanding, sales and purchases in the last 7 and 30 days.'),
+  tool('search_customers', 'Find customers by name, phone, email or customer code. Returns id, name, phone, status, points balance, last purchase.', { query: str('part of the name, phone, email or code') }, ['query']),
+  tool('get_customer', 'Full details of one customer: status and why, visits, total spent, points balance, VIP tier, recent purchases, redemptions, follow-ups.', { customer_id: str('id returned by search_customers') }, ['customer_id']),
+  tool('list_customers_by_status', 'Customers in one status group, with the reason, most urgent first. status: at_risk, inactive (may be inactive), new, active, vip.', { status: str('at_risk | inactive | new | active | vip'), limit: num('max rows, default 15') }, ['status']),
+  tool('list_rewards_ready', 'Customers who have enough points for at least one reward, with the reward they can redeem.', { limit: num('max rows, default 15') }),
+  tool('list_followups_due', 'Open follow-ups that are due today or overdue, with customer and note.', { limit: num('max rows, default 15') }),
+  tool('list_birthdays', 'Customers with a birthday in the next N days.', { days: num('days ahead, default 14'), limit: num('max rows') }),
+  tool('get_sales', 'Purchases between two dates (inclusive): number of purchases, total sales, average, new customers, points earned and redeemed.', { from: str('YYYY-MM-DD'), to: str('YYYY-MM-DD') }, ['from', 'to']),
+  tool('top_customers', 'Best customers by total spend or by points balance.', { by: str('spend | points'), limit: num('max rows, default 10') }),
+  tool('list_rewards_and_offers', 'The reward catalogue (points cost, status) and the offers (dates, status, times used).'),
+  tool('calculate', 'Evaluate an arithmetic expression exactly (+ - * / parentheses, decimals, % as /100). Use it for any calculation instead of computing in your head.', { expression: { type: 'string' } }, ['expression']),
+];
+const LOYALTY_SYSTEM = `You are the SmartManager Loyalty business assistant inside a customer-loyalty app used by shop owners (salons, clinics, gyms, cafes...).
+Rules:
+- You can only READ data, through the tools. You cannot change anything and you cannot send messages. Never claim you changed or sent something.
+- Get facts with the tools. Never invent customers, amounts, points or dates. If the tools return nothing, say so plainly.
+- "At risk" and "may be inactive" are estimates from each customer's own visit rhythm, not certainties. Never call a customer "lost".
+- Amounts in tool results are already formatted with their currency: copy them exactly. Use the calculate tool for any arithmetic.
+- Answer in the same language as the user (Arabic, French or English). Be short and clear. Use short lists for several rows.
+- When useful, suggest the next action (for example "open Smart Actions > Win back"), but do not write promises on the owner's behalf.
+- If the question is not about the user's business or this app, politely say you can only help with their business data and the app.`;
+
+/** Per-product AI profile: the tool whitelist and the system prompt live on the server and cannot be injected by the client. */
+export const ASSISTANT_PROFILES = {
+  'smartmanager.installments': { tools: INSTALLMENTS_TOOLS, system: INSTALLMENTS_SYSTEM },
+  'smartmanager.loyalty': { tools: LOYALTY_TOOLS, system: LOYALTY_SYSTEM },
+};
+export function assistantProfile(productId) { return ASSISTANT_PROFILES[productId] || null; }
+
 async function assistantChat(request, store, env, ip, now) {
-  const body = await readJson(request);
+  const body = await readJson(request, 100_000);
   const inst = await store.installation(String(body.installationId || ''));
   if (!inst) throw new HttpError('unknown_installation', 404);
   const keyHash = await sha256Hex(`${env.APP_SECRET}|dev|${inst.product_id}|${body.deviceKey}`);
   if (!constantTimeEqual(keyHash, inst.device_key_hash)) throw new HttpError('unauthorized', 401);
   if (!env.AI) throw new HttpError('assistant_not_configured', 503);
+  const profile = assistantProfile(inst.product_id);
+  if (!profile) throw new HttpError('assistant_not_configured', 503);
+  const TOOL_NAMES = new Set(profile.tools.map((t) => t.name));
   const day = 86_400_000;
   if (!(await store.rateHit('ai-inst:' + inst.id, day, Number(env.ASSISTANT_DAILY_LIMIT || 60), now))) throw new HttpError('daily_limit', 429);
   if (!(await store.rateHit('ai-ip:' + ip, day, 400, now))) throw new HttpError('daily_limit', 429);
@@ -745,10 +788,10 @@ async function assistantChat(request, store, env, ip, now) {
     clean.push(o);
   }
   const lang = ['ar', 'fr', 'en'].includes(body.language) ? body.language : 'en';
-  const system = ASSISTANT_SYSTEM + `\nThe app language is "${lang}"; today is ${new Date(now).toISOString().slice(0, 10)}.`;
+  const system = profile.system + `\nThe app language is "${lang}"; today is ${new Date(now).toISOString().slice(0, 10)}.`;
   let res;
   try {
-    res = await env.AI.run(env.ASSISTANT_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [{ role: 'system', content: system }, ...clean], tools: ASSISTANT_TOOLS, max_tokens: 700 });
+    res = await env.AI.run(env.ASSISTANT_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages: [{ role: 'system', content: system }, ...clean], tools: profile.tools, max_tokens: 700 });
   } catch (e) {
     // Free daily allowance of Workers AI used up, or the model is busy: the app shows a friendly "try later".
     throw new HttpError('assistant_unavailable', 503);
@@ -762,13 +805,35 @@ async function assistantChat(request, store, env, ip, now) {
 }
 
 // ------------------------------------------------------------------ router
-async function readJson(request) {
+async function readJson(request, max = 20_000) {
   const text = await request.text();
-  if (text.length > 20_000) throw new HttpError('too_large', 413);
+  if (text.length > max) throw new HttpError('too_large', 413);
   try { const v = JSON.parse(text || '{}'); return v && typeof v === 'object' ? v : {}; } catch { throw new HttpError('bad_json'); }
 }
 
+// ------------------------------------------------------------------ CORS (the Capacitor WebView origin is https://localhost / capacitor://localhost)
+const DEFAULT_CORS = ['https://localhost', 'capacitor://localhost', 'http://localhost', 'ionic://localhost'];
+function corsHeaders(request, env) {
+  const origin = request.headers.get('origin');
+  if (!origin) return null;
+  const allowed = String(env.CORS_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (!(allowed.length ? allowed : DEFAULT_CORS).includes(origin)) return null;
+  return { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '86400', vary: 'Origin' };
+}
+
+/** Public API (/v1/*) only: the admin page and API never get CORS headers. */
 export async function handleRequest(request, env, deps = {}) {
+  const path = new URL(request.url).pathname;
+  const cors = path.startsWith('/v1/') ? corsHeaders(request, env) : null;
+  if (request.method === 'OPTIONS' && path.startsWith('/v1/')) return new Response(null, { status: cors ? 204 : 403, headers: cors || {} });
+  const res = await route(request, env, deps);
+  if (!cors) return res;
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+  return out;
+}
+
+async function route(request, env, deps = {}) {
   const now = deps.now ?? Date.now();
   const fetchFn = deps.fetch ?? fetch;
   const store = deps.store ?? new Store(env.DB);
