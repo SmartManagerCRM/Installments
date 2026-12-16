@@ -399,3 +399,59 @@ test('admin: a reinstall on the same device counts as ONE user (users = devices,
   const same = list.users.find((u) => u.installationId === 'install-AAAA-0002');
   assert.ok(same, 'the latest installation represents the device'); assert.equal(same.firstSeen, NOW0, 'first seen = the device first appeared');
 });
+
+// ----------------------------------------------------------------------------- products: classification of users, customers and payments
+const regP = (w, id, key, productId) => w.req('POST', '/v1/installations/register', { body: { installationId: id, deviceKey: key, appVersion: '1.0', platform: 'android', productId } });
+
+test('admin: users, stats, customers and payments can be filtered by product', async () => {
+  const w = await world(); await w.seedPlans();
+  w.db.raw.exec("INSERT INTO products (id, name) VALUES ('agri.business', 'Agri-Business')");
+  await regP(w, 'inst-installments-1', 'devkey-inst-aaaa-0001', 'smartmanager.installments');
+  await regP(w, 'inst-agri-000001', 'devkey-agri-aaaa-0001', 'agri.business');
+  await regP(w, 'inst-agri-000002', 'devkey-agri-aaaa-0002', 'agri.business');
+  const a = await w.signup('both@example.com', 'inst-both-000001', 'devkey-both-installments');   // signed in on Installments
+  await regP(w, 'inst-both-agri-01', 'devkey-both-agri-0001', 'agri.business');                    // same person also uses Agri-Business
+  await w.req('POST', '/v1/auth/otp/request', { body: { email: 'both@example.com' } }); w.now += 61_000;
+  const code = w.mails.at(-1).code;
+  await w.req('POST', '/v1/auth/otp/verify', { body: { email: 'both@example.com', code, installationId: 'inst-both-agri-01', deviceKey: 'devkey-both-agri-0001' } });
+  const { ev } = await purchase(w, a, 'lifetime'); await post(w, ev);                              // paid for Installments only
+
+  const prods = await w.json(await w.req('GET', '/admin/api/products', { admin: true }));
+  assert.deepEqual(prods.products.map((p) => p.id).sort(), ['agri.business', 'smartmanager.installments']);
+
+  const ua = await w.json(await w.req('GET', '/admin/api/users?product=agri.business', { admin: true }));
+  assert.equal(ua.total, 3); assert.ok(ua.users.every((u) => u.productId === 'agri.business' && u.productName === 'Agri-Business'));
+  const ui = await w.json(await w.req('GET', '/admin/api/users?product=smartmanager.installments', { admin: true }));
+  assert.equal(ui.total, 2); assert.equal(ui.users.find((u) => u.email === 'both@example.com').status, 'paid');
+  assert.equal((await w.json(await w.req('GET', '/admin/api/users', { admin: true }))).total, 5);
+
+  const all = await w.json(await w.req('GET', '/admin/api/stats', { admin: true }));
+  assert.equal(all.installations, 5); const byId = Object.fromEntries(all.byProduct.map((x) => [x.id, x]));
+  assert.equal(byId['agri.business'].users, 3); assert.equal(byId['smartmanager.installments'].users, 2); assert.equal(byId['agri.business'].signedIn, 1);
+  const agri = await w.json(await w.req('GET', '/admin/api/stats?product=agri.business', { admin: true }));
+  assert.equal(agri.installations, 3); assert.equal(agri.paidCustomers, 0); assert.equal(agri.paymentsSucceeded, 0); assert.equal(agri.product, 'agri.business');
+  const inst = await w.json(await w.req('GET', '/admin/api/stats?product=smartmanager.installments', { admin: true }));
+  assert.equal(inst.installations, 2); assert.equal(inst.paidCustomers, 1); assert.equal(inst.paymentsSucceeded, 1);
+
+  const cust = await w.json(await w.req('GET', '/admin/api/customers', { admin: true }));
+  assert.equal(cust.total, 1); const both = cust.customers[0]; assert.equal(both.email, 'both@example.com');
+  const pm = Object.fromEntries(both.products.map((p) => [p.productId, p]));
+  assert.equal(pm['smartmanager.installments'].status, 'paid'); assert.equal(pm['agri.business'].status, 'trial'); assert.equal(pm['smartmanager.installments'].entitlement, 'lifetime');
+  assert.equal((await w.json(await w.req('GET', '/admin/api/customers?product=agri.business', { admin: true }))).total, 1);
+  assert.equal((await w.json(await w.req('GET', '/admin/api/customers?product=nope.product', { admin: true }))).total, 0);
+  assert.equal((await w.json(await w.req('GET', '/admin/api/customers?q=both', { admin: true }))).total, 1);
+
+  const pay = await w.json(await w.req('GET', '/admin/api/payments', { admin: true }));
+  assert.equal(pay.total, 1); assert.equal(pay.payments[0].productId, 'smartmanager.installments'); assert.equal(pay.payments[0].productName, 'SmartManager Installments'); assert.equal(pay.payments[0].status, 'succeeded');
+  assert.equal(pay.revenue[0].productId, 'smartmanager.installments'); assert.equal(pay.revenue[0].totalMinor, 9900);
+  assert.equal((await w.json(await w.req('GET', '/admin/api/payments?product=agri.business', { admin: true }))).total, 0);
+  assert.equal((await w.json(await w.req('GET', '/admin/api/payments?status=failed', { admin: true }))).total, 0);
+});
+
+test('website read-only token can read products/customers/payments but not customer details or actions', async () => {
+  const token = 'website-read-token-abcdefghij-123456';
+  const w = await world({ WEBSITE_READ_TOKEN_HASH: await (await import('./helpers.js')).sha256Hex(token) });
+  for (const p of ['/users', '/stats', '/products', '/customers', '/payments']) assert.equal((await w.req('GET', '/admin/api' + p, { admin: token })).status, 200, p);
+  assert.equal((await w.req('GET', '/admin/api/customers/cus_abcdef0123456789', { admin: token })).status, 403);
+  assert.equal((await w.req('POST', '/admin/api/entitlements/ent_x/revoke', { admin: token, body: { note: 'x' } })).status, 403);
+});

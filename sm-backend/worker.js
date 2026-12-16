@@ -466,7 +466,7 @@ async function routeAdmin(request, url, store, env, ip, now) {
   const adminId = await adminAuth(request, store, env, ip, now);
   const path = url.pathname.replace(/^\/admin\/api/, '');
   const method = request.method;
-  if (adminId === 'website' && !(method === 'GET' && (path === '/users' || path === '/stats'))) throw new HttpError('forbidden', 403);
+  if (adminId === 'website' && !(method === 'GET' && ['/users', '/stats', '/products', '/customers', '/payments'].includes(path))) throw new HttpError('forbidden', 403);
   if (method === 'GET' && path === '/search') {
     const q = clip(url.searchParams.get('q'), 100).trim().toLowerCase();
     if (q.length < 2) return json({ customers: [] });
@@ -485,12 +485,15 @@ async function routeAdmin(request, url, store, env, ip, now) {
     const filter = String(url.searchParams.get('filter') || 'all');
     const q = clip(url.searchParams.get('q'), 100).trim().toLowerCase();
     const where = ['d.dev_first >= ?']; const args = [since];
+    const product = clip(url.searchParams.get('product'), 64).trim();
+    if (product) { where.push('i.product_id = ?'); args.push(product); }
     if (q.length >= 2) { where.push("(LOWER(c.email) LIKE ? ESCAPE '\\' OR i.id = ?)"); args.push('%' + q.replace(/[%_\\]/g, '\\$&') + '%', url.searchParams.get('q').trim()); }
     // One row per DEVICE (a reinstall on the same phone is the same person): the latest installation of each device.
     const base = `FROM installations i
       JOIN (SELECT product_id, device_key_hash, MIN(first_seen) AS dev_first, MAX(last_seen) AS dev_last, MAX(rowid) AS last_row FROM installations GROUP BY product_id, device_key_hash) d
         ON d.product_id = i.product_id AND d.device_key_hash = i.device_key_hash AND d.last_row = i.rowid
       LEFT JOIN customers c ON c.id = i.customer_id
+      LEFT JOIN products pr ON pr.id = i.product_id
       LEFT JOIN trials t ON t.product_id = i.product_id AND t.device_key_hash = i.device_key_hash
       LEFT JOIN (SELECT customer_id, product_id, MAX(CASE WHEN status = 'active' AND (expires_at IS NULL OR expires_at + grace_days * 86400000 >= ?) THEN 1 ELSE 0 END) AS paid_active,
                         MAX(CASE WHEN status = 'active' AND expires_at IS NULL THEN 1 ELSE 0 END) AS lifetime, MIN(expires_at) AS min_exp
@@ -502,24 +505,72 @@ async function routeAdmin(request, url, store, env, ip, now) {
     else if (filter === 'expired') having = " AND COALESCE(e.paid_active, 0) = 0 AND (t.expires_at IS NULL OR t.expires_at < ?)"; else if (filter === 'signedin') having = ' AND i.customer_id IS NOT NULL';
     const extra = (filter === 'trial' || filter === 'expired') ? [now] : [];
     const total = (await store.first(`SELECT COUNT(*) AS n ${base} WHERE ${cond}${having}`, now, ...args, ...extra)).n;
-    const rows = await store.all(`SELECT i.id AS installation_id, i.product_id, i.platform, i.app_version, d.dev_first AS first_seen, d.dev_last AS last_seen, c.id AS customer_id, c.email, c.email_verified,
+    const rows = await store.all(`SELECT i.id AS installation_id, i.product_id, pr.name AS product_name, i.platform, i.app_version, d.dev_first AS first_seen, d.dev_last AS last_seen, c.id AS customer_id, c.email, c.email_verified,
         t.started_at AS trial_started, t.expires_at AS trial_expires, e.lifetime, ${statusSql} AS status
       ${base} WHERE ${cond}${having} ORDER BY d.dev_first DESC LIMIT ? OFFSET ?`, now, now, ...args, ...extra, limit, offset);
-    return json({ total, limit, offset, now, users: rows.map((r) => ({ installationId: r.installation_id, productId: r.product_id, platform: r.platform, appVersion: r.app_version, firstSeen: r.first_seen, lastSeen: r.last_seen, customerId: r.customer_id, email: r.email, emailVerified: Boolean(r.email_verified), trialStartedAt: r.trial_started, trialExpiresAt: r.trial_expires, lifetime: Boolean(r.lifetime), status: r.status })) });
+    return json({ total, limit, offset, now, users: rows.map((r) => ({ installationId: r.installation_id, productId: r.product_id, productName: r.product_name, platform: r.platform, appVersion: r.app_version, firstSeen: r.first_seen, lastSeen: r.last_seen, customerId: r.customer_id, email: r.email, emailVerified: Boolean(r.email_verified), trialStartedAt: r.trial_started, trialExpiresAt: r.trial_expires, lifetime: Boolean(r.lifetime), status: r.status })) });
+  }
+  if (method === 'GET' && path === '/products') {
+    return json({ products: (await store.all('SELECT id, name, active FROM products ORDER BY name')).map((x) => ({ id: x.id, name: x.name, active: Boolean(x.active) })) });
   }
   if (method === 'GET' && path === '/stats') {
     const day = 86_400_000;
+    const product = clip(url.searchParams.get('product'), 64).trim();
+    const pf = product ? ' AND product_id = ?' : ''; const pa = product ? [product] : [];
     const one = (sql, ...a) => store.first(sql, ...a).then((r) => r.n);
     // "users" = distinct devices (a reinstall on the same phone counts once).
-    const dev = '(SELECT product_id, device_key_hash, MIN(first_seen) AS f, MAX(last_seen) AS l, MAX(customer_id) AS c FROM installations GROUP BY product_id, device_key_hash)';
-    const paidSql = "SELECT COUNT(DISTINCT customer_id) AS n FROM entitlements WHERE status = 'active' AND (expires_at IS NULL OR expires_at + grace_days * 86400000 >= ?)";
+    const dev = `(SELECT product_id, device_key_hash, MIN(first_seen) AS f, MAX(last_seen) AS l, MAX(customer_id) AS c FROM installations WHERE 1 = 1${pf} GROUP BY product_id, device_key_hash)`;
+    const paidSql = `SELECT COUNT(DISTINCT customer_id) AS n FROM entitlements WHERE status = 'active' AND (expires_at IS NULL OR expires_at + grace_days * 86400000 >= ?)${pf}`;
+    const byProduct = await store.all(`SELECT d.product_id AS id, pr.name AS name, COUNT(*) AS users, SUM(CASE WHEN d.c IS NOT NULL THEN 1 ELSE 0 END) AS signed_in
+      FROM (SELECT product_id, device_key_hash, MAX(customer_id) AS c FROM installations GROUP BY product_id, device_key_hash) d LEFT JOIN products pr ON pr.id = d.product_id GROUP BY d.product_id ORDER BY users DESC`);
     return json({
-      now, installations: await one(`SELECT COUNT(*) AS n FROM ${dev}`), rawInstallations: await one('SELECT COUNT(*) AS n FROM installations'),
-      signedIn: await one('SELECT COUNT(DISTINCT customer_id) AS n FROM installations WHERE customer_id IS NOT NULL'),
-      newToday: await one(`SELECT COUNT(*) AS n FROM ${dev} WHERE f >= ?`, now - day), new7d: await one(`SELECT COUNT(*) AS n FROM ${dev} WHERE f >= ?`, now - 7 * day),
-      active7d: await one(`SELECT COUNT(*) AS n FROM ${dev} WHERE l >= ?`, now - 7 * day), trialsRunning: await one('SELECT COUNT(*) AS n FROM trials WHERE expires_at >= ?', now),
-      paidCustomers: await one(paidSql, now), paymentsSucceeded: await one("SELECT COUNT(*) AS n FROM payments WHERE status = 'succeeded'"),
+      now, product: product || null,
+      installations: await one(`SELECT COUNT(*) AS n FROM ${dev}`, ...pa), rawInstallations: await one(`SELECT COUNT(*) AS n FROM installations WHERE 1 = 1${pf}`, ...pa),
+      signedIn: await one(`SELECT COUNT(DISTINCT customer_id) AS n FROM installations WHERE customer_id IS NOT NULL${pf}`, ...pa),
+      newToday: await one(`SELECT COUNT(*) AS n FROM ${dev} WHERE f >= ?`, ...pa, now - day), new7d: await one(`SELECT COUNT(*) AS n FROM ${dev} WHERE f >= ?`, ...pa, now - 7 * day),
+      active7d: await one(`SELECT COUNT(*) AS n FROM ${dev} WHERE l >= ?`, ...pa, now - 7 * day), trialsRunning: await one(`SELECT COUNT(*) AS n FROM trials WHERE expires_at >= ?${pf}`, now, ...pa),
+      paidCustomers: await one(paidSql, now, ...pa),
+      paymentsSucceeded: await one(`SELECT COUNT(*) AS n FROM payments p JOIN plans pl ON pl.id = p.plan_id WHERE p.status = 'succeeded'${product ? ' AND pl.product_id = ?' : ''}`, ...pa),
+      byProduct: byProduct.map((x) => ({ id: x.id, name: x.name, users: x.users, signedIn: x.signed_in })),
     });
+  }
+  if (method === 'GET' && path === '/customers') {
+    // App customers (people who signed in with an e-mail) and which products each one uses, with paid / trial status per product.
+    const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 25, 1), 100);
+    const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0);
+    const product = clip(url.searchParams.get('product'), 64).trim(); const q = clip(url.searchParams.get('q'), 100).trim().toLowerCase();
+    const where = ['1 = 1']; const args = [];
+    if (q.length >= 2) { where.push("LOWER(c.email) LIKE ? ESCAPE '\\'"); args.push('%' + q.replace(/[%_\\]/g, '\\$&') + '%'); }
+    if (product) { where.push('(EXISTS (SELECT 1 FROM installations x WHERE x.customer_id = c.id AND x.product_id = ?) OR EXISTS (SELECT 1 FROM entitlements y WHERE y.customer_id = c.id AND y.product_id = ?))'); args.push(product, product); }
+    const w = where.join(' AND ');
+    const total = (await store.first(`SELECT COUNT(*) AS n FROM customers c WHERE ${w}`, ...args)).n;
+    const rows = await store.all(`SELECT c.id, c.email, c.email_verified, c.created_at, c.last_login_at FROM customers c WHERE ${w} ORDER BY c.created_at DESC LIMIT ? OFFSET ?`, ...args, limit, offset);
+    const ids = rows.map((r) => r.id); const products = {};
+    if (ids.length) {
+      const ph = ids.map(() => '?').join(',');
+      const inst = await store.all(`SELECT i.customer_id, i.product_id, pr.name AS product_name, COUNT(DISTINCT i.device_key_hash) AS devices, MAX(i.last_seen) AS last_seen, MAX(t.expires_at) AS trial_expires
+        FROM installations i LEFT JOIN products pr ON pr.id = i.product_id LEFT JOIN trials t ON t.product_id = i.product_id AND t.device_key_hash = i.device_key_hash
+        WHERE i.customer_id IN (${ph}) GROUP BY i.customer_id, i.product_id`, ...ids);
+      const ents = await store.all(`SELECT e.customer_id, e.product_id, pr.name AS product_name, e.type, e.status, e.expires_at, e.grace_days FROM entitlements e LEFT JOIN products pr ON pr.id = e.product_id WHERE e.customer_id IN (${ph})`, ...ids);
+      const slot = (cid, pid, name) => ((products[cid] ||= {})[pid] ||= { productId: pid, productName: name, devices: 0, lastSeen: null, status: 'signed_in', entitlement: null });
+      for (const x of inst) { const o = slot(x.customer_id, x.product_id, x.product_name); o.devices = x.devices; o.lastSeen = x.last_seen; o.status = x.trial_expires != null ? (x.trial_expires >= now ? 'trial' : 'trial_expired') : 'signed_in'; }
+      for (const e of ents) { const o = slot(e.customer_id, e.product_id, e.product_name); if (grants(e, now)) { o.status = 'paid'; o.entitlement = e.type; } else if (!o.entitlement && e.status !== 'active') { o.entitlement = e.type + ' (' + e.status + ')'; } }
+    }
+    return json({ total, limit, offset, customers: rows.map((r) => ({ id: r.id, email: r.email, emailVerified: Boolean(r.email_verified), createdAt: r.created_at, lastLoginAt: r.last_login_at, products: Object.values(products[r.id] || {}) })) });
+  }
+  if (method === 'GET' && path === '/payments') {
+    const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 25, 1), 100);
+    const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0);
+    const product = clip(url.searchParams.get('product'), 64).trim(); const status = clip(url.searchParams.get('status'), 20).trim();
+    const where = ['1 = 1']; const args = [];
+    if (product) { where.push('pl.product_id = ?'); args.push(product); }
+    if (['pending', 'succeeded', 'failed', 'refunded'].includes(status)) { where.push('p.status = ?'); args.push(status); }
+    const w = where.join(' AND ');
+    const base = `FROM payments p JOIN customers c ON c.id = p.customer_id JOIN plans pl ON pl.id = p.plan_id LEFT JOIN products pr ON pr.id = pl.product_id WHERE ${w}`;
+    const total = (await store.first(`SELECT COUNT(*) AS n ${base}`, ...args)).n;
+    const rows = await store.all(`SELECT p.id, p.created_at, p.status, p.amount_minor, p.currency, p.provider, p.provider_payment_id, c.email, pl.name AS plan_name, pl.type AS plan_type, pl.product_id, pr.name AS product_name ${base} ORDER BY p.created_at DESC LIMIT ? OFFSET ?`, ...args, limit, offset);
+    const sums = await store.all(`SELECT pl.product_id AS product_id, p.currency AS currency, SUM(p.amount_minor) AS total, COUNT(*) AS n FROM payments p JOIN plans pl ON pl.id = p.plan_id WHERE p.status = 'succeeded' GROUP BY pl.product_id, p.currency`);
+    return json({ total, limit, offset, payments: rows.map((r) => ({ id: r.id, createdAt: r.created_at, status: r.status, amountMinor: r.amount_minor, currency: r.currency, provider: r.provider, providerPaymentId: r.provider_payment_id, email: r.email, planName: r.plan_name, planType: r.plan_type, productId: r.product_id, productName: r.product_name })), revenue: sums.map((x) => ({ productId: x.product_id, currency: x.currency, totalMinor: x.total, payments: x.n })) });
   }
   if (method === 'GET' && path === '/config') {
     return json({ products: await store.all('SELECT * FROM products'), plans: await store.all('SELECT * FROM plans'), trialDaysDefault: Number(env.TRIAL_DAYS || 7) });
