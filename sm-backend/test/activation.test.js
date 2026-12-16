@@ -338,3 +338,50 @@ test('assistant: daily limit per installation and graceful message when the free
   w.env.AI = { async run() { throw new Error('daily free allocation exceeded'); } };
   const down = await chat(w, s, [{ role: 'user', content: 'hi' }]); assert.equal(down.status, 503); assert.equal((await down.json()).error, 'assistant_unavailable');
 });
+
+// ----------------------------------------------------------------------------- All users (admin)
+test('admin: All users lists every installation (anonymous and signed in) with status, filters, paging and stats', async () => {
+  const w = await world(); await w.seedPlans();
+  await reg(w, 'anon-install-01', 'devkey-anon-0001-xyz');                         // anonymous trial
+  const paid = await w.signup('payer@example.com', 'paid-install-01');
+  const { ev } = await purchase(w, paid, 'lifetime'); await post(w, ev);           // lifetime customer
+  const late = await world(); void late;
+  w.now += 30 * DAY;
+  await reg(w, 'anon-install-02', 'devkey-anon-0002-xyz');                         // newer anonymous trial (fresh)
+  const list = await w.json(await w.req('GET', '/admin/api/users', { admin: true }));
+  assert.equal(list.total, 3);
+  const byId = Object.fromEntries(list.users.map((u) => [u.installationId, u]));
+  assert.equal(byId['paid-install-01'].status, 'paid'); assert.equal(byId['paid-install-01'].email, 'payer@example.com'); assert.equal(byId['paid-install-01'].lifetime, true);
+  assert.equal(byId['anon-install-01'].status, 'trial_expired'); assert.equal(byId['anon-install-01'].email, null);
+  assert.equal(byId['anon-install-02'].status, 'trial');
+  assert.equal(list.users[0].installationId, 'anon-install-02', 'newest first');
+  for (const [f, n] of [['paid', 1], ['trial', 1], ['expired', 1], ['signedin', 1], ['all', 3]]) assert.equal((await w.json(await w.req('GET', '/admin/api/users?filter=' + f, { admin: true }))).total, n, f);
+  assert.equal((await w.json(await w.req('GET', '/admin/api/users?q=payer', { admin: true }))).total, 1);
+  assert.equal((await w.json(await w.req('GET', '/admin/api/users?q=anon-install-01', { admin: true }))).total, 1);
+  const page = await w.json(await w.req('GET', '/admin/api/users?limit=1&offset=1', { admin: true })); assert.equal(page.users.length, 1); assert.equal(page.total, 3);
+  const st = await w.json(await w.req('GET', '/admin/api/stats', { admin: true }));
+  assert.equal(st.installations, 3); assert.equal(st.signedIn, 1); assert.equal(st.paidCustomers, 1); assert.equal(st.paymentsSucceeded, 1); assert.equal(st.trialsRunning, 1); assert.equal(st.newToday, 1);
+  assert.equal((await w.req('GET', '/admin/api/users')).status, 401); assert.equal((await w.req('GET', '/admin/api/stats')).status, 401);
+});
+
+test('admin page script is valid JavaScript and contains the All users tab', async () => {
+  const w = await world();
+  const html = await (await w.req('GET', '/admin')).text();
+  assert.match(html, /All users/);
+  const script = html.split('<script>')[1].split('</script>')[0];
+  assert.doesNotThrow(() => new Function(script));
+});
+
+test('website read-only token: can read users and stats, nothing else', async () => {
+  const token = 'website-read-token-abcdefghij-123456';
+  const w = await world({ WEBSITE_READ_TOKEN_HASH: await (await import('./helpers.js')).sha256Hex(token) });
+  await reg(w);
+  assert.equal((await w.req('GET', '/admin/api/users', { admin: token })).status, 200);
+  assert.equal((await w.req('GET', '/admin/api/stats', { admin: token })).status, 200);
+  assert.equal((await w.req('GET', '/admin/api/search?q=ab', { admin: token })).status, 403);
+  assert.equal((await w.req('GET', '/admin/api/config', { admin: token })).status, 403);
+  assert.equal((await w.req('POST', '/admin/api/grant', { admin: token, body: { email: 'a@example.com', mode: 'lifetime' } })).status, 403);
+  assert.equal((await w.req('GET', '/admin/api/users', { admin: 'another-wrong-token-12345678' })).status, 401);
+  const w2 = await world(); // not configured -> token rejected
+  assert.equal((await w2.req('GET', '/admin/api/users', { admin: token })).status, 401);
+});

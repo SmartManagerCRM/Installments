@@ -438,6 +438,8 @@ async function adminAuth(request, store, env, ip, now) {
   if (m) {
     const h = await sha256Hex(m[1]);
     for (const [id, expected] of Object.entries(admins)) if (constantTimeEqual(h, String(expected).toLowerCase())) return id;
+    // Read-only token for the corporate website's admin dashboard (can only read the user list and statistics).
+    if (env.WEBSITE_READ_TOKEN_HASH && constantTimeEqual(h, String(env.WEBSITE_READ_TOKEN_HASH).toLowerCase())) return 'website';
   }
   throw new HttpError('unauthorized', 401);
 }
@@ -464,6 +466,7 @@ async function routeAdmin(request, url, store, env, ip, now) {
   const adminId = await adminAuth(request, store, env, ip, now);
   const path = url.pathname.replace(/^\/admin\/api/, '');
   const method = request.method;
+  if (adminId === 'website' && !(method === 'GET' && (path === '/users' || path === '/stats'))) throw new HttpError('forbidden', 403);
   if (method === 'GET' && path === '/search') {
     const q = clip(url.searchParams.get('q'), 100).trim().toLowerCase();
     if (q.length < 2) return json({ customers: [] });
@@ -474,6 +477,43 @@ async function routeAdmin(request, url, store, env, ip, now) {
   }
   let m;
   if (method === 'GET' && (m = /^\/customers\/([\w-]+)$/.exec(path))) return json(await customerDetail(store, m[1], now));
+  if (method === 'GET' && path === '/users') {
+    // Every installation = every person/device that started using the app (anonymous until they sign in).
+    const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 200);
+    const offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0);
+    const since = Number(url.searchParams.get('since')) || 0;
+    const filter = String(url.searchParams.get('filter') || 'all');
+    const q = clip(url.searchParams.get('q'), 100).trim().toLowerCase();
+    const where = ['i.first_seen >= ?']; const args = [since];
+    if (q.length >= 2) { where.push("(LOWER(c.email) LIKE ? ESCAPE '\\' OR i.id = ?)"); args.push('%' + q.replace(/[%_\\]/g, '\\$&') + '%', url.searchParams.get('q').trim()); }
+    const base = `FROM installations i LEFT JOIN customers c ON c.id = i.customer_id
+      LEFT JOIN trials t ON t.product_id = i.product_id AND t.device_key_hash = i.device_key_hash
+      LEFT JOIN (SELECT customer_id, product_id, MAX(CASE WHEN status = 'active' AND (expires_at IS NULL OR expires_at + grace_days * 86400000 >= ?) THEN 1 ELSE 0 END) AS paid_active,
+                        MAX(CASE WHEN status = 'active' AND expires_at IS NULL THEN 1 ELSE 0 END) AS lifetime, MIN(expires_at) AS min_exp
+                 FROM entitlements GROUP BY customer_id, product_id) e ON e.customer_id = i.customer_id AND e.product_id = i.product_id`;
+    const cond = where.join(' AND ');
+    const statusSql = `CASE WHEN e.paid_active = 1 THEN 'paid' WHEN t.expires_at >= ? THEN 'trial' ELSE 'trial_expired' END`;
+    let having = '';
+    if (filter === 'paid') having = " AND e.paid_active = 1"; else if (filter === 'trial') having = " AND COALESCE(e.paid_active, 0) = 0 AND t.expires_at >= ?";
+    else if (filter === 'expired') having = " AND COALESCE(e.paid_active, 0) = 0 AND (t.expires_at IS NULL OR t.expires_at < ?)"; else if (filter === 'signedin') having = ' AND i.customer_id IS NOT NULL';
+    const extra = (filter === 'trial' || filter === 'expired') ? [now] : [];
+    const total = (await store.first(`SELECT COUNT(*) AS n ${base} WHERE ${cond}${having}`, now, ...args, ...extra)).n;
+    const rows = await store.all(`SELECT i.id AS installation_id, i.product_id, i.platform, i.app_version, i.first_seen, i.last_seen, c.id AS customer_id, c.email, c.email_verified,
+        t.started_at AS trial_started, t.expires_at AS trial_expires, e.lifetime, ${statusSql} AS status
+      ${base} WHERE ${cond}${having} ORDER BY i.first_seen DESC LIMIT ? OFFSET ?`, now, now, ...args, ...extra, limit, offset);
+    return json({ total, limit, offset, now, users: rows.map((r) => ({ installationId: r.installation_id, productId: r.product_id, platform: r.platform, appVersion: r.app_version, firstSeen: r.first_seen, lastSeen: r.last_seen, customerId: r.customer_id, email: r.email, emailVerified: Boolean(r.email_verified), trialStartedAt: r.trial_started, trialExpiresAt: r.trial_expires, lifetime: Boolean(r.lifetime), status: r.status })) });
+  }
+  if (method === 'GET' && path === '/stats') {
+    const day = 86_400_000;
+    const one = (sql, ...a) => store.first(sql, ...a).then((r) => r.n);
+    const paidSql = "SELECT COUNT(DISTINCT customer_id) AS n FROM entitlements WHERE status = 'active' AND (expires_at IS NULL OR expires_at + grace_days * 86400000 >= ?)";
+    return json({
+      now, installations: await one('SELECT COUNT(*) AS n FROM installations'), signedIn: await one('SELECT COUNT(DISTINCT customer_id) AS n FROM installations WHERE customer_id IS NOT NULL'),
+      newToday: await one('SELECT COUNT(*) AS n FROM installations WHERE first_seen >= ?', now - day), new7d: await one('SELECT COUNT(*) AS n FROM installations WHERE first_seen >= ?', now - 7 * day),
+      active7d: await one('SELECT COUNT(*) AS n FROM installations WHERE last_seen >= ?', now - 7 * day), trialsRunning: await one('SELECT COUNT(*) AS n FROM trials WHERE expires_at >= ?', now),
+      paidCustomers: await one(paidSql, now), paymentsSucceeded: await one("SELECT COUNT(*) AS n FROM payments WHERE status = 'succeeded'"),
+    });
+  }
   if (method === 'GET' && path === '/config') {
     return json({ products: await store.all('SELECT * FROM products'), plans: await store.all('SELECT * FROM plans'), trialDaysDefault: Number(env.TRIAL_DAYS || 7) });
   }
@@ -551,6 +591,9 @@ input,select,button{font:inherit;padding:9px 10px;border-radius:8px;border:1px s
 <h1>Application Activations</h1><p id="msg"></p>
 <div class="card" id="login"><div class="row"><input id="tok" type="password" placeholder="Admin token" autocomplete="off"><button onclick="signin()">Sign in</button></div><small>The token is kept only for this browser tab.</small></div>
 <div id="app" hidden>
+<div class="card"><h2>All users <small id="live"></small></h2><div id="stats" class="row"></div>
+<div class="row" style="margin-top:8px"><select id="ufilter" onchange="users(0)"><option value="all">Everyone</option><option value="trial">In trial</option><option value="expired">Trial ended</option><option value="paid">Paid</option><option value="signedin">Signed in (has e-mail)</option></select><input id="uq" placeholder="Filter by e-mail or installation ID" onkeydown="if(event.key===\'Enter\')users(0)"><button class="sec" onclick="users(0)">Refresh</button></div>
+<div id="ulist"></div><div class="row"><button class="sec" id="uprev" onclick="users(-1)">Previous</button><button class="sec" id="unext" onclick="users(1)">Next</button><small id="upage"></small></div></div>
 <div class="card"><div class="row"><input id="q" placeholder="Search e-mail, customer ID or installation ID" onkeydown="if(event.key==='Enter')search()"><button onclick="search()">Search</button></div><div id="results"></div></div>
 <div class="card"><h2>Manual activation</h2><div class="row"><input id="gmail" placeholder="Customer e-mail" type="email"><select id="gmode"><option value="lifetime">Lifetime</option><option value="30">30 days</option><option value="90">90 days</option><option value="custom">Custom days…</option><option value="until">Until date…</option><option value="extend">Extend by days…</option></select><input id="gval" placeholder="days or YYYY-MM-DD" style="max-width:170px"></div>
 <div class="row" style="margin-top:8px"><input id="gnote" placeholder="Note (why?)"><button onclick="grant()">Apply</button></div></div>
@@ -562,7 +605,15 @@ let T=sessionStorage.getItem('t')||'';const $=id=>document.getElementById(id),ms
 const fmt=ms=>ms==null?'never':new Date(ms).toISOString().slice(0,16).replace('T',' ');
 async function api(p,opt={}){const r=await fetch('/admin/api'+p,{...opt,headers:{authorization:'Bearer '+T,'content-type':'application/json'}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j}
 function show(){$('login').hidden=!!T;$('app').hidden=!T}show();
-async function signin(){T=$('tok').value.trim();try{await api('/config');sessionStorage.setItem('t',T);msg('');show()}catch(e){T='';msg('Sign-in failed',1)}}
+let UOFF=0;const UL=25;
+async function stats(){try{const j=await api('/stats');$('stats').innerHTML=[['Installations',j.installations],['New today',j.newToday],['New 7 days',j.new7d],['Active 7 days',j.active7d],['Signed in',j.signedIn],['In trial',j.trialsRunning],['Paid customers',j.paidCustomers]].map(x=>'<span class="pill"><b>'+x[1]+'</b> '+x[0]+'</span>').join(' ')}catch(e){}}
+async function users(dir){if(dir===0)UOFF=0;else UOFF=Math.max(0,UOFF+dir*UL);try{const j=await api('/users?limit='+UL+'&offset='+UOFF+'&filter='+$('ufilter').value+'&q='+encodeURIComponent($('uq').value));
+$('ulist').innerHTML='<table><tr><th>First opened</th><th>Last active</th><th>Status</th><th>E-mail</th><th>App</th><th>Platform</th><th>Trial ends</th><th>Installation</th><th></th></tr>'+j.users.map(u=>'<tr><td>'+fmt(u.firstSeen)+'</td><td>'+fmt(u.lastSeen)+'</td><td><span class="pill '+(u.status==='paid'?'ok':u.status==='trial_expired'?'bad':'')+'">'+u.status.replace('_',' ')+'</span></td><td>'+esc(u.email||'anonymous')+'</td><td>'+esc(u.appVersion)+'</td><td>'+esc(u.platform)+'</td><td>'+(u.lifetime?'lifetime':fmt(u.trialExpiresAt))+'</td><td>'+esc(u.installationId)+'</td><td>'+(u.customerId?'<button class="sec" onclick="open_(\\''+esc(u.customerId)+'\\')">Open</button>':'')+'</td></tr>').join('')+'</table>';
+$('upage').textContent=(j.total?UOFF+1:0)+'-'+Math.min(UOFF+UL,j.total)+' of '+j.total;$('uprev').disabled=UOFF===0;$('unext').disabled=UOFF+UL>=j.total;$('live').textContent='live - updated '+new Date().toLocaleTimeString()}catch(e){msg(e.message,1)}}
+function live(){if(T&&!document.hidden){stats();if(UOFF===0)users(0)}}
+setInterval(live,15000);
+if(T)setTimeout(live,300);live();
+async function signin(){T=$('tok').value.trim();try{await api('/config');sessionStorage.setItem('t',T);msg('');show();live()}catch(e){T='';msg('Sign-in failed',1)}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function search(){try{const j=await api('/search?q='+encodeURIComponent($('q').value));$('results').innerHTML='<table><tr><th>E-mail</th><th>Verified</th><th>Created</th><th></th></tr>'+j.customers.map(c=>'<tr><td>'+esc(c.email)+'</td><td>'+(c.emailVerified?'yes':'no')+'</td><td>'+fmt(c.createdAt)+'</td><td><button class="sec" onclick="open_(\\''+esc(c.id)+'\\')">Open</button></td></tr>').join('')+'</table>'}catch(e){msg(e.message,1)}}
 async function open_(id){try{const d=await api('/customers/'+id);window._c=d.customer;$('gmail').value=d.customer.email;
