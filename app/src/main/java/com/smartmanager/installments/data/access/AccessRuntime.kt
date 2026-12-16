@@ -60,13 +60,23 @@ class AccessRuntime(
     private val appVersion: String,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val provisionalDays: Int = 7,
+    /** Stable per-device value (Android ID of this app's signing key). New installs derive their device key from it so a reinstall on the same phone is recognised. */
+    private val deviceSeed: () -> String? = { null },
 ) {
     private val _state = MutableStateFlow(AccessUi())
     val state: StateFlow<AccessUi> = _state.asStateFlow()
     val granted: StateFlow<Boolean> = state.map { it.decision.granted }.stateIn(scope, SharingStarted.Eagerly, false)
 
     private val installationId: String by lazy { secrets.get(K_INST) ?: ("inst-" + randomId(12)).also { secrets.put(K_INST, it) } }
-    private val deviceKey: String by lazy { secrets.get(K_KEY) ?: ("dk-" + randomId(24)).also { secrets.put(K_KEY, it) } }
+    // Existing installs keep the key they already registered with. New installs: a hash of the device seed (survives uninstall/reinstall), else random.
+    private val deviceKey: String by lazy {
+        secrets.get(K_KEY) ?: run {
+            val seed = runCatching { deviceSeed() }.getOrNull()?.takeIf { it.length >= 8 && it != "9774d56d682e549c" }
+            val k = if (seed != null) "dk-" + Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(("smi-device|$productId|$seed").toByteArray()), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING).take(40)
+            else "dk-" + randomId(24)
+            secrets.put(K_KEY, k); k
+        }
+    }
     private var lastSync = 0L
 
     init {

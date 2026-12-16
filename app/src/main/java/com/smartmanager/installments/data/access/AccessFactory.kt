@@ -24,6 +24,7 @@ object AccessFactory {
         val ring = runCatching { PublicKeyRing.fromPems(listOf(pem)) }.getOrNull()?.takeUnless { it.isEmpty() } ?: return null
         val api = AccessApi(BuildConfig.ACTIVATION_URL, BuildConfig.ACTIVATION_PRODUCT_ID, ring)
         if (!api.configured) return null
-        return AccessRuntime(api, secrets, clock, ring, BuildConfig.ACTIVATION_PRODUCT_ID, BuildConfig.VERSION_NAME)
+        val seed = { android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID) }
+        return AccessRuntime(api, secrets, clock, ring, BuildConfig.ACTIVATION_PRODUCT_ID, BuildConfig.VERSION_NAME, deviceSeed = seed)
     }
 }

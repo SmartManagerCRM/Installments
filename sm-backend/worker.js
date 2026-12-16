@@ -484,9 +484,13 @@ async function routeAdmin(request, url, store, env, ip, now) {
     const since = Number(url.searchParams.get('since')) || 0;
     const filter = String(url.searchParams.get('filter') || 'all');
     const q = clip(url.searchParams.get('q'), 100).trim().toLowerCase();
-    const where = ['i.first_seen >= ?']; const args = [since];
+    const where = ['d.dev_first >= ?']; const args = [since];
     if (q.length >= 2) { where.push("(LOWER(c.email) LIKE ? ESCAPE '\\' OR i.id = ?)"); args.push('%' + q.replace(/[%_\\]/g, '\\$&') + '%', url.searchParams.get('q').trim()); }
-    const base = `FROM installations i LEFT JOIN customers c ON c.id = i.customer_id
+    // One row per DEVICE (a reinstall on the same phone is the same person): the latest installation of each device.
+    const base = `FROM installations i
+      JOIN (SELECT product_id, device_key_hash, MIN(first_seen) AS dev_first, MAX(last_seen) AS dev_last, MAX(rowid) AS last_row FROM installations GROUP BY product_id, device_key_hash) d
+        ON d.product_id = i.product_id AND d.device_key_hash = i.device_key_hash AND d.last_row = i.rowid
+      LEFT JOIN customers c ON c.id = i.customer_id
       LEFT JOIN trials t ON t.product_id = i.product_id AND t.device_key_hash = i.device_key_hash
       LEFT JOIN (SELECT customer_id, product_id, MAX(CASE WHEN status = 'active' AND (expires_at IS NULL OR expires_at + grace_days * 86400000 >= ?) THEN 1 ELSE 0 END) AS paid_active,
                         MAX(CASE WHEN status = 'active' AND expires_at IS NULL THEN 1 ELSE 0 END) AS lifetime, MIN(expires_at) AS min_exp
@@ -498,19 +502,22 @@ async function routeAdmin(request, url, store, env, ip, now) {
     else if (filter === 'expired') having = " AND COALESCE(e.paid_active, 0) = 0 AND (t.expires_at IS NULL OR t.expires_at < ?)"; else if (filter === 'signedin') having = ' AND i.customer_id IS NOT NULL';
     const extra = (filter === 'trial' || filter === 'expired') ? [now] : [];
     const total = (await store.first(`SELECT COUNT(*) AS n ${base} WHERE ${cond}${having}`, now, ...args, ...extra)).n;
-    const rows = await store.all(`SELECT i.id AS installation_id, i.product_id, i.platform, i.app_version, i.first_seen, i.last_seen, c.id AS customer_id, c.email, c.email_verified,
+    const rows = await store.all(`SELECT i.id AS installation_id, i.product_id, i.platform, i.app_version, d.dev_first AS first_seen, d.dev_last AS last_seen, c.id AS customer_id, c.email, c.email_verified,
         t.started_at AS trial_started, t.expires_at AS trial_expires, e.lifetime, ${statusSql} AS status
-      ${base} WHERE ${cond}${having} ORDER BY i.first_seen DESC LIMIT ? OFFSET ?`, now, now, ...args, ...extra, limit, offset);
+      ${base} WHERE ${cond}${having} ORDER BY d.dev_first DESC LIMIT ? OFFSET ?`, now, now, ...args, ...extra, limit, offset);
     return json({ total, limit, offset, now, users: rows.map((r) => ({ installationId: r.installation_id, productId: r.product_id, platform: r.platform, appVersion: r.app_version, firstSeen: r.first_seen, lastSeen: r.last_seen, customerId: r.customer_id, email: r.email, emailVerified: Boolean(r.email_verified), trialStartedAt: r.trial_started, trialExpiresAt: r.trial_expires, lifetime: Boolean(r.lifetime), status: r.status })) });
   }
   if (method === 'GET' && path === '/stats') {
     const day = 86_400_000;
     const one = (sql, ...a) => store.first(sql, ...a).then((r) => r.n);
+    // "users" = distinct devices (a reinstall on the same phone counts once).
+    const dev = '(SELECT product_id, device_key_hash, MIN(first_seen) AS f, MAX(last_seen) AS l, MAX(customer_id) AS c FROM installations GROUP BY product_id, device_key_hash)';
     const paidSql = "SELECT COUNT(DISTINCT customer_id) AS n FROM entitlements WHERE status = 'active' AND (expires_at IS NULL OR expires_at + grace_days * 86400000 >= ?)";
     return json({
-      now, installations: await one('SELECT COUNT(*) AS n FROM installations'), signedIn: await one('SELECT COUNT(DISTINCT customer_id) AS n FROM installations WHERE customer_id IS NOT NULL'),
-      newToday: await one('SELECT COUNT(*) AS n FROM installations WHERE first_seen >= ?', now - day), new7d: await one('SELECT COUNT(*) AS n FROM installations WHERE first_seen >= ?', now - 7 * day),
-      active7d: await one('SELECT COUNT(*) AS n FROM installations WHERE last_seen >= ?', now - 7 * day), trialsRunning: await one('SELECT COUNT(*) AS n FROM trials WHERE expires_at >= ?', now),
+      now, installations: await one(`SELECT COUNT(*) AS n FROM ${dev}`), rawInstallations: await one('SELECT COUNT(*) AS n FROM installations'),
+      signedIn: await one('SELECT COUNT(DISTINCT customer_id) AS n FROM installations WHERE customer_id IS NOT NULL'),
+      newToday: await one(`SELECT COUNT(*) AS n FROM ${dev} WHERE f >= ?`, now - day), new7d: await one(`SELECT COUNT(*) AS n FROM ${dev} WHERE f >= ?`, now - 7 * day),
+      active7d: await one(`SELECT COUNT(*) AS n FROM ${dev} WHERE l >= ?`, now - 7 * day), trialsRunning: await one('SELECT COUNT(*) AS n FROM trials WHERE expires_at >= ?', now),
       paidCustomers: await one(paidSql, now), paymentsSucceeded: await one("SELECT COUNT(*) AS n FROM payments WHERE status = 'succeeded'"),
     });
   }

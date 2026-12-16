@@ -385,3 +385,17 @@ test('website read-only token: can read users and stats, nothing else', async ()
   const w2 = await world(); // not configured -> token rejected
   assert.equal((await w2.req('GET', '/admin/api/users', { admin: token })).status, 401);
 });
+
+test('admin: a reinstall on the same device counts as ONE user (users = devices, not installations)', async () => {
+  const w = await world();
+  await reg(w, 'install-AAAA-0001', 'same-device-key-abcdef');       // first install
+  w.now += 2 * DAY;
+  await reg(w, 'install-AAAA-0002', 'same-device-key-abcdef');       // uninstall + reinstall, same device
+  await reg(w, 'install-BBBB-0001', 'other-device-key-abcdef');      // a different phone
+  const st = await w.json(await w.req('GET', '/admin/api/stats', { admin: true }));
+  assert.equal(st.installations, 2); assert.equal(st.rawInstallations, 3);
+  const list = await w.json(await w.req('GET', '/admin/api/users', { admin: true }));
+  assert.equal(list.total, 2); assert.equal(list.users.length, 2);
+  const same = list.users.find((u) => u.installationId === 'install-AAAA-0002');
+  assert.ok(same, 'the latest installation represents the device'); assert.equal(same.firstSeen, NOW0, 'first seen = the device first appeared');
+});

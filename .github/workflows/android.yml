@@ -117,6 +117,8 @@ jobs:
           if grep -q PLACEHOLDER "$KEY"; then echo "Production license key not added yet - customer build skipped."; exit 0; fi
           ./gradlew :app:assembleRelease --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
           mkdir -p customer && cp app/build/outputs/apk/release/*.apk customer/SmartManagerInstallments-customer-UNSIGNED.apk
+          # The customer build talks to the activation backend (trial/sign-in/upgrade), so INTERNET must be present.
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions customer/SmartManagerInstallments-customer-UNSIGNED.apk | grep -q "android.permission.INTERNET" || { echo "INTERNET permission missing in the customer build"; exit 1; }
           # Google Play bundle: its own package name (see docs/GOOGLE_PLAY_RELEASE.md)
           # Google Play SUBSCRIPTION edition bundle: its own package name, no offline licenses (see docs/PLAY_SUBSCRIPTION_EDITION.md)
           ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
@@ -197,13 +199,14 @@ jobs:
           export SMI_LICGEN_PASSPHRASE=ci-throwaway-passphrase-not-a-secret
           (cd license-generator && python -m smilicgen --home "$RUNNER_TEMP/ci-gen" init-keys \
              && python -m smilicgen --home "$RUNNER_TEMP/ci-gen" export-public --out ../app/src/main/res/raw/license_public_key.pem)
-          ./gradlew :app:assembleRelease --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
+          # Throwaway test build: NO backend and NO update feed, so CI emulators never register as "users" in the real activation service.
+          ./gradlew :app:assembleRelease -PnoActivation -PnoUpdates --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           cp "$APK" "$RUNNER_TEMP/release-unsigned.apk"
           ./gradlew :app:bundleRelease -Pedition=play -PappId=com.smartmanager.installments.app --stacktrace 2>&1 | tee -a "$RUNNER_TEMP/gradle.log"
           echo "== permissions =="; "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" || true
-          # The customer build talks to the activation backend (trial/sign-in/upgrade), so INTERNET is expected - and must be the ONLY network-related permission.
-          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" | grep -q "android.permission.INTERNET" || { echo "INTERNET permission missing (activation backend needs it)"; exit 1; }
+          # The throwaway build has no backend, so it must have NO INTERNET permission.
+          if "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump permissions "$APK" | grep -q "android.permission.INTERNET"; then echo "INTERNET permission found in the no-backend test build!"; exit 1; fi
           echo "== key-like files inside the APK =="; unzip -l "$APK" | grep -i -E "pem|\.key|keystore" || true
           if unzip -l "$APK" | grep -i -E "signing_key|TEST_ONLY|keystore"; then echo "secret-looking file in APK!"; exit 1; fi
       - name: Sign the release smoke APK with the License Manager's APK signer and verify it with apksigner
