@@ -73,3 +73,18 @@ fun UpdateSection(m: UpdateManager) {
         SecondaryButton(stringResource(R.string.upd_check), { m.check(manual = true) }, enabled = !s.checking && !s.downloading)
     }
 }
+
+/** Pop-up that appears by itself a few seconds after the app is opened when a newer version is available. */
+@Composable
+fun UpdateDialog(m: UpdateManager) {
+    val s by m.state.collectAsStateWithLifecycle()
+    val info = s.available
+    if (!s.popup || info == null) return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = m::hidePopup,
+        title = { Text(stringResource(R.string.upd_available, info.versionName.ifBlank { info.versionCode.toString() })) },
+        text = { Text(if (info.notes.isNotBlank()) info.notes else stringResource(R.string.upd_explain)) },
+        confirmButton = { TextButton(onClick = m::update) { Text(stringResource(R.string.upd_update_now), color = Brand.Blue) } },
+        dismissButton = { TextButton(onClick = m::later) { Text(stringResource(R.string.upd_later)) } },
+    )
+}

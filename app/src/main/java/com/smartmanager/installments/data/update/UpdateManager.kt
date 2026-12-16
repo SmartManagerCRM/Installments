@@ -30,6 +30,8 @@ data class UpdateUi(
     val problem: UpdateProblem? = null,
     /** True after a manual check that found nothing newer. */
     val upToDate: Boolean = false,
+    /** Pop-up shown automatically (once per app start per version) when an update was found. */
+    val popup: Boolean = false,
 )
 
 /**
@@ -48,11 +50,17 @@ class UpdateManager(
     private val _state = MutableStateFlow(UpdateUi())
     val state: StateFlow<UpdateUi> = _state.asStateFlow()
 
-    /** Automatic checks run at most every 12 hours; [manual] checks always run and report "up to date". */
+    private var popupShownFor = 0L
+
+    /**
+     * Runs every time the app is opened (a few seconds after, so startup stays fast), at most once per 5 minutes;
+     * [manual] checks always run and report "up to date". An update found automatically also opens a pop-up.
+     */
     fun check(manual: Boolean = false) {
         val last = prefs.getLong("last_check", 0L)
-        if (!manual && nowMs() - last < 12 * 3_600_000L) return
+        if (!manual && (nowMs() - last < 5 * 60_000L || _state.value.checking || _state.value.downloading)) return
         scope.launch {
+            if (!manual) kotlinx.coroutines.delay(2_500)
             _state.value = _state.value.copy(checking = true, problem = null, upToDate = false)
             val info = try {
                 val c = URL(feedUrl).openConnection() as HttpURLConnection
@@ -63,13 +71,17 @@ class UpdateManager(
             val offer = info != null && UpdatePolicy.shouldOffer(
                 installedCode, info, prefs.getLong("later_code", 0L).takeIf { it > 0 }, prefs.getLong("later_at", 0L).takeIf { it > 0 }, nowMs(),
             ) || (manual && info != null && info.versionCode > installedCode)
-            _state.value = _state.value.copy(checking = false, available = if (offer) info else null, upToDate = manual && !offer)
+            val popup = offer && !manual && info != null && popupShownFor != info.versionCode
+            if (popup) popupShownFor = info!!.versionCode
+            _state.value = _state.value.copy(checking = false, available = if (offer) info else null, upToDate = manual && !offer, popup = popup || (_state.value.popup && offer))
         }
     }
 
+    fun hidePopup() { _state.value = _state.value.copy(popup = false) }
+
     fun later() {
         _state.value.available?.let { prefs.edit().putLong("later_code", it.versionCode).putLong("later_at", nowMs()).apply() }
-        _state.value = _state.value.copy(available = null, problem = null)
+        _state.value = _state.value.copy(available = null, problem = null, popup = false)
     }
 
     fun clearProblem() { _state.value = _state.value.copy(problem = null) }
@@ -86,7 +98,7 @@ class UpdateManager(
             return
         }
         scope.launch {
-            _state.value = _state.value.copy(downloading = true, percent = 0, problem = null)
+            _state.value = _state.value.copy(downloading = true, percent = 0, problem = null, popup = false)
             val dir = File(context.cacheDir, "updates").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
             val file = File(dir, "update.apk")

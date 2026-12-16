@@ -82,6 +82,7 @@ fun AppRoot(container: AppContainer, windowSize: WindowSizeClass) {
     var showLegacy by rememberSaveable { mutableStateOf(false) }
 
     SmartManagerTheme {
+        container.updates?.let { com.smartmanager.installments.ui.update.UpdateDialog(it) }
         ProvideAppLocals(container, fmt, settings, readOnly = if (edition != null) !editionWrites else !(lic.allowsWrites || accessGranted)) {
             CompositionLocalProvider(LocalSnack provides snack) {
                 when {
