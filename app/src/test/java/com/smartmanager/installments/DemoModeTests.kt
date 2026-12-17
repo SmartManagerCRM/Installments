@@ -69,7 +69,7 @@ class DemoModeTests {
     @Test fun demoIsIsolatedFromTheRealBusiness_persists_andResets() = runBlocking {
         val real = realContainer()
         val session = real.session!!
-        real.customers.save(CustomerInput(null, "Real Customer", "20111222", null, "", null, ""))
+        env.customers.save(CustomerInput(null, "Real Customer", "20111222", null, "", null, ""))
         session.chooseDemo()
         session.prepareDemo()
         val demo = session.demo.value
