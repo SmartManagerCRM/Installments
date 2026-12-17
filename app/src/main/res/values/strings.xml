@@ -493,6 +493,7 @@
     <string name="acc_msg_error">Something went wrong. Try again.</string>
     <string name="acc_msg_refreshed">License status updated.</string>
     <string name="acc_refresh_status">Refresh license status</string>
+    <string name="acc_activated_by_smartmanager">Activated by SmartManager for your account.</string>
     <string name="acc_license_signin_note">Already activated a license for your e-mail? Sign in below with the same e-mail address to unlock it on this device.</string>
     <string name="backup_cloud_explain">Tap the button, choose Google Drive, Dropbox, OneDrive or any storage app in the list, pick a location and save. From then on every backup is written to that file automatically. You can also use “Send a copy” at any time.</string>
     <string name="backup_cloud_on">Cloud file connected. Every backup overwrites it with the newest copy.</string>

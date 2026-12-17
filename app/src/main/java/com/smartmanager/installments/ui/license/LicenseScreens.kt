@@ -41,6 +41,7 @@ import com.smartmanager.installments.R
 import com.smartmanager.installments.core.licensing.LicenseCheck
 import com.smartmanager.installments.core.licensing.LicenseStatus
 import com.smartmanager.installments.core.licensing.LicenseType
+import com.smartmanager.installments.ui.access.AccountPlanSummary
 import com.smartmanager.installments.ui.components.ContentColumn
 import com.smartmanager.installments.ui.components.ErrorBanner
 import com.smartmanager.installments.ui.components.Field
@@ -148,11 +149,14 @@ fun LicenseScreen() {
     val fmt = LocalFmt.current
     val lic by c.license.state.collectAsStateWithLifecycle()
     var showImport by remember { mutableStateOf(false) }
+    // The account plan (trial / paid / activated by SmartManager) also licenses the app: show it here, and do not present the offline key as a failure then.
+    val planGranted = c.access?.state?.collectAsStateWithLifecycle()?.value?.decision?.granted == true
     ContentColumn {
+        c.access?.let { AccountPlanSummary(it) }
         val p = lic.payload
         SMCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(statusMessage(lic.status), style = MaterialTheme.typography.titleMedium, color = if (lic.status == LicenseStatus.VALID) Brand.Green else Brand.Red)
+                Text(statusMessage(lic.status), style = MaterialTheme.typography.titleMedium, color = if (lic.status == LicenseStatus.VALID) Brand.Green else if (planGranted) Brand.Muted else Brand.Red)
                 if (p != null && lic.status != LicenseStatus.WRONG_DEVICE) {
                     KeyValueRow(stringResource(R.string.customer), p.customerName)
                     KeyValueRow(stringResource(R.string.license_id), p.licenseId + if (p.revision > 1) " (r${p.revision})" else "")
@@ -165,7 +169,7 @@ fun LicenseScreen() {
             }
         }
         if (lic.expiringSoon) InfoBanner(stringResource(R.string.lic_expiring_soon, lic.daysRemaining ?: 0), Brand.Orange, Brand.OrangeSoft)
-        if (!lic.allowsWrites) InfoBanner(stringResource(R.string.read_only_explain), Brand.Navy, Brand.BlueSoft)
+        if (!lic.allowsWrites && !planGranted) InfoBanner(stringResource(R.string.read_only_explain), Brand.Navy, Brand.BlueSoft)
         SecondaryButton(stringResource(if (showImport) R.string.hide else R.string.renew_or_replace), { showImport = !showImport })
         if (showImport) ActivationPanel(onResult = { })
         InfoBanner(stringResource(R.string.device_replacement_help))

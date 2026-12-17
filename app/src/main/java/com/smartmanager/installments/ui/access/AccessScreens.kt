@@ -138,6 +138,24 @@ fun AccountPlanSection(access: AccessRuntime) {
     }
 }
 
+/**
+ * Plan summary for the License page: the SAME status as Account & plan (trial / lifetime / active until), refreshed when the page opens,
+ * so a license SmartManager activated for the signed-in e-mail (admin panel or website payment) shows on both pages.
+ */
+@Composable
+fun AccountPlanSummary(access: AccessRuntime) {
+    val s by access.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { access.refreshStatus(showResult = false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        SectionTitle(stringResource(R.string.acc_plan))
+        Text(statusText(s), color = if (s.decision.granted) Brand.Green else Brand.Red)
+        s.email?.let { Text(stringResource(R.string.acc_signed_in_as, it), color = Brand.Muted) }
+        if (s.entitlement?.source == "manual") Text(stringResource(R.string.acc_activated_by_smartmanager), color = Brand.Muted)
+        messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) }
+        SecondaryButton(stringResource(R.string.acc_refresh_status), { access.refreshStatus(showResult = true) }, enabled = !s.busy)
+    }
+}
+
 /** Reminders at 3 days, 1 day and after expiry; tapping goes to the plan screen. */
 @Composable
 fun AccessBanner(s: AccessUi, onClick: () -> Unit) {
