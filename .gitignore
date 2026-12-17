@@ -31,3 +31,4 @@ license-generator/dist/
 license-generator/build/
 *.spec.bak
 sm-backend/wrangler.toml
+sm-backend/.wrangler/
