@@ -63,3 +63,8 @@ If the GitHub secrets `SMI_APP_KEY_FILE` (contents of your `.smiapp`) and `SMI_A
 
 ## Permanent download link (do not change)
 `https://github.com/SmartManagerCRM/Installments/raw/ci-release/SmartManager-Installments.apk` always serves the latest released, signed APK. Never rename the repository, the `ci-release` branch or the file name `SmartManager-Installments.apk`, and keep the repository public, or the link on the website stops working. For extra safety, point a short link on your own domain (for example smartmanager.me/download) to it with a redirect and put that short link on the product page.
+
+## Demo mode and display currency (summary)
+
+- **Demo mode:** the first screen offers *Explore demo* or *Sign in*. The demo is the same app on its own database file (`smartmanager_demo_store.db`) with a fictional shop; the real business, backups, license and trial are never touched. The account/trial machinery starts only when the owner chooses Sign in. The demo AI assistant uses a throw-away `demo-…` identity that is never registered (limit 30 questions/day).
+- **Display currency:** the currency chosen in Settings is the currency amounts are *shown* in; they are converted with the latest exchange rate (downloaded at most twice a day, built-in approximate rates offline). Contracts, payments, receipts, reminders and entry forms stay in the currency the records were made in (`ledger.currency`), so what customers owe never changes.
