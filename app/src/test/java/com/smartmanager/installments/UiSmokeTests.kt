@@ -49,12 +49,12 @@ abstract class UiBase {
     protected lateinit var env: Env
     protected lateinit var container: AppContainer
 
-    protected fun boot(width: Int, height: Int, activate: Boolean = true, seed: Boolean = true) {
+    protected fun boot(width: Int, height: Int, activate: Boolean = true, seed: Boolean = true, welcome: Boolean = false) {
         env = Env()
         val kp = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         val ring = PublicKeyRing.fromPems(listOf("-----BEGIN PUBLIC KEY-----\n" + Base64.getMimeEncoder().encodeToString(kp.public.encoded) + "\n-----END PUBLIC KEY-----"))
         container = AppContainer(env.context, env.db, env.clock, InMemorySecretStore(), ring)
-        container.session?.chooseReal()   // these tests exercise the real business, not the first-launch welcome screen
+        if (!welcome) container.session?.chooseReal()   // these tests exercise the real business, not the first-launch welcome screen
         runBlocking {
             container.license.refresh()
             if (activate) {
@@ -195,5 +195,38 @@ class UiTabletTests : UiBase() {
         rule.onNodeWithText("Select a customer to see the details").assertIsDisplayed() // two-pane placeholder
         shot("customers-tablet")
         rule.onNodeWithText("Élodie Martin").assertIsDisplayed()
+    }
+}
+
+
+/** The first screen of a fresh install, in each language (screenshots are published by CI). */
+@Config(sdk = [34], qualifiers = "en-rUS-w411dp-h891dp-xxhdpi")
+class UiWelcomeEnglishTests : UiBase() {
+    @Test fun welcomeScreenOffersDemoAndSignIn() {
+        boot(411, 891, activate = false, seed = false, welcome = true)
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(str(R.string.welcome_demo_btn)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(str(R.string.welcome_demo_btn)).assertIsDisplayed()
+        rule.onNodeWithText(str(R.string.welcome_signin_btn)).assertIsDisplayed()
+        rule.onNodeWithText("Français").assertIsDisplayed(); rule.onNodeWithText("العربية").assertIsDisplayed()
+        shot("welcome-en")
+    }
+}
+
+@Config(sdk = [34], qualifiers = "ar-rTN-w411dp-h891dp-xxhdpi")
+class UiWelcomeArabicTests : UiBase() {
+    @Test fun welcomeScreenIsRtl() {
+        boot(411, 891, activate = false, seed = false, welcome = true)
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(str(R.string.welcome_demo_btn)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(str(R.string.welcome_demo_btn)).assertIsDisplayed()
+        shot("welcome-ar")
+    }
+}
+
+@Config(sdk = [34], qualifiers = "fr-rFR-w411dp-h891dp-xxhdpi")
+class UiWelcomeFrenchTests : UiBase() {
+    @Test fun welcomeScreenInFrench() {
+        boot(411, 891, activate = false, seed = false, welcome = true)
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(str(R.string.welcome_demo_btn)).fetchSemanticsNodes().isNotEmpty() }
+        shot("welcome-fr")
     }
 }
