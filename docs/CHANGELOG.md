@@ -1,5 +1,6 @@
 # Changelog (every entry is delivered to customers as an in-app update)
 
+- Dashboard: Sign in / Sign out button under the header (shows the signed-in e-mail; signing out never touches your data).
 - Currency: changing the currency in Settings now converts every amount shown in the app automatically (latest exchange rate, with offline fallback). Contracts, payments and receipts keep the currency they were recorded in.
 - Welcome screen has a language bar (Arabic, French, English).
 - New first screen: Explore a fully populated demo shop (no account, works offline, AI assistant included) or sign in / create your account. The demo is kept completely separate from your real business and can be reset or exited at any time.

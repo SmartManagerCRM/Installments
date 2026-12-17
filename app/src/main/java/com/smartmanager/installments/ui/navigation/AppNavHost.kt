@@ -68,6 +68,7 @@ fun AppNavHost(nav: NavHostController, wide: Boolean) {
                 onRecordPayment = { nav.navigate(Routes.paymentNew()) }, onOverdueList = { nav.navigate(Routes.COLLECTION) },
                 onDueTodayList = { nav.navigate(Routes.COLLECTION) }, onCustomersList = { nav.navigate(Routes.CUSTOMERS) },
                 onContractsList = { nav.navigate(Routes.CONTRACTS) }, onOpenPaymentFor = { nav.navigate(Routes.paymentNew(contractId = it)) },
+                onSignIn = { nav.navigate(Routes.settingsSection("account")) },
             )
         }
         screen(Routes.CUSTOMERS) {

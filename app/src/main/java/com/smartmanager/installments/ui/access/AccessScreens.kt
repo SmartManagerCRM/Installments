@@ -212,3 +212,34 @@ fun AccessGate(access: AccessRuntime, onLegacyActivation: () -> Unit, shell: @Co
         }
     }
 }
+
+
+/**
+ * Sign in / Sign out shortcut on the dashboard. Signed out: a Sign in button (opens Account & plan where the e-mail code is entered).
+ * Signed in: the e-mail with a Sign out button (asks first; signing out never touches business data). In the demo it leads to the real sign-in.
+ */
+@Composable
+fun AccountStrip(onSignIn: () -> Unit) {
+    val c = com.smartmanager.installments.ui.components.LocalContainer.current
+    val demo = com.smartmanager.installments.ui.welcome.LocalDemoActions.current
+    val access = c.access
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    val state = access?.state?.collectAsStateWithLifecycle()?.value
+    val email = state?.email
+    if (demo == null && access == null) return
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().background(Brand.BlueSoft, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(start = 14.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Text(
+            if (email != null) stringResource(R.string.acc_signed_in_as, email) else stringResource(if (demo != null) R.string.acc_strip_demo else R.string.acc_strip_signed_out),
+            Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Brand.Navy, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        if (email != null) androidx.compose.material3.TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.acc_sign_out), color = Brand.Red, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+        else androidx.compose.material3.TextButton(onClick = { if (demo != null) demo.startTrial() else onSignIn() }) { Text(stringResource(R.string.acc_sign_in), color = Brand.Blue, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
+    }
+    if (confirm && access != null) com.smartmanager.installments.ui.components.ConfirmDialog(
+        stringResource(R.string.acc_sign_out), stringResource(R.string.acc_signout_keeps_data), stringResource(R.string.acc_sign_out),
+        onConfirm = { confirm = false; access.signOut() }, onDismiss = { confirm = false },
+    )
+}

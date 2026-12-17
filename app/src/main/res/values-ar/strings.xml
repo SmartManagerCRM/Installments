@@ -592,4 +592,7 @@
     <string name="set_d_explore_demo">جرّب المتجر التجريبي الوهمي</string>
     <string name="fx_rates_live" formatted="true">تم تحديث أسعار الصرف في %1$s</string>
     <string name="fx_rates_approx">أسعار تقريبية حاليًا: تتحدّث تلقائيًا عندما يكون الهاتف متصلًا بالإنترنت.</string>
+    <string name="acc_sign_in">تسجيل الدخول</string>
+    <string name="acc_strip_signed_out">غير مسجّل الدخول</string>
+    <string name="acc_strip_demo">أنت في النسخة التجريبية</string>
 </resources>

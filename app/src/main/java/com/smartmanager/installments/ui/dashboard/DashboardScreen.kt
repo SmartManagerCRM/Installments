@@ -126,7 +126,7 @@ class DashboardVm(c: AppContainer) : ViewModel() {
 fun DashboardScreen(
     onOpenCustomer: (String) -> Unit, onOpenContract: (String) -> Unit, onOpenSettings: () -> Unit, onCollection: () -> Unit,
     onAddCustomer: () -> Unit, onNewContract: () -> Unit, onRecordPayment: () -> Unit, onOverdueList: () -> Unit, onDueTodayList: () -> Unit,
-    onCustomersList: () -> Unit, onContractsList: () -> Unit, onOpenPaymentFor: (String) -> Unit,
+    onCustomersList: () -> Unit, onContractsList: () -> Unit, onOpenPaymentFor: (String) -> Unit, onSignIn: () -> Unit = {},
 ) {
     val vm = appVm { DashboardVm(it) }
     val s by vm.state.collectAsStateWithLifecycle()
@@ -157,6 +157,8 @@ fun DashboardScreen(
                 }
             }
         }
+
+        com.smartmanager.installments.ui.access.AccountStrip(onSignIn)
 
         val st = s
         if (st == null) {

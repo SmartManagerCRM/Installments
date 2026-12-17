@@ -592,4 +592,7 @@
     <string name="set_d_explore_demo">Try the fictional demo shop</string>
     <string name="fx_rates_live" formatted="true">Exchange rates updated %1$s</string>
     <string name="fx_rates_approx">Approximate rates for now: they update automatically when the phone is online.</string>
+    <string name="acc_sign_in">Sign in</string>
+    <string name="acc_strip_signed_out">Not signed in</string>
+    <string name="acc_strip_demo">You are in the demo</string>
 </resources>
