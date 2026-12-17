@@ -96,15 +96,26 @@ fun SettingsMenuScreen(onBack: () -> Unit, onSection: (String) -> Unit, onProduc
 
             GroupHeader(R.string.set_group_data)
             MenuItem(Icons.Filled.Backup, stringResource(R.string.backup_restore), stringResource(R.string.set_d_backup)) { onSection("backup") }
-            if (BuildConfig.DEMO_DATA_ENABLED || hasDemo) MenuItem(Icons.Filled.Science, stringResource(R.string.demo_data), stringResource(R.string.set_d_demo)) { onSection("demo") }
+            if (!c.demoMode && (BuildConfig.DEMO_DATA_ENABLED || hasDemo)) MenuItem(Icons.Filled.Science, stringResource(R.string.demo_data), stringResource(R.string.set_d_demo)) { onSection("demo") }
 
             GroupHeader(R.string.set_group_account)
-            if (c.access != null) MenuItem(Icons.Filled.VerifiedUser, stringResource(R.string.acc_title), stringResource(R.string.set_d_account)) { onSection("account") }
-            MenuItem(Icons.Filled.VerifiedUser, edition?.settingsTitle() ?: stringResource(R.string.license_info), stringResource(R.string.set_d_license)) { onSection("license") }
+            if (c.demoMode) {
+                // The demo shop has no account, license or subscription of its own: these buttons open the real sign-in / trial flow.
+                val demo = com.smartmanager.installments.ui.welcome.LocalDemoActions.current
+                if (demo != null) {
+                    MenuItem(Icons.Filled.VerifiedUser, stringResource(R.string.demo_trial_cta), stringResource(R.string.demo_account_note)) { demo.startTrial() }
+                    MenuItem(Icons.Filled.Science, stringResource(R.string.demo_reset), stringResource(R.string.demo_reset_short)) { onSection("demo-reset") }
+                    MenuItem(Icons.Filled.Info, stringResource(R.string.demo_exit), stringResource(R.string.demo_exit_short)) { demo.exit() }
+                }
+            } else {
+                if (c.access != null) MenuItem(Icons.Filled.VerifiedUser, stringResource(R.string.acc_title), stringResource(R.string.set_d_account)) { onSection("account") }
+                MenuItem(Icons.Filled.VerifiedUser, edition?.settingsTitle() ?: stringResource(R.string.license_info), stringResource(R.string.set_d_license)) { onSection("license") }
+            }
 
             GroupHeader(R.string.set_group_app)
             MenuItem(Icons.Filled.Language, stringResource(R.string.language), stringResource(R.string.set_d_language)) { onSection("language") }
             if (c.updates != null) MenuItem(Icons.Filled.SystemUpdate, stringResource(R.string.upd_title), stringResource(R.string.set_d_updates)) { onSection("updates") }
+            c.session?.let { session -> MenuItem(Icons.Filled.Science, stringResource(R.string.welcome_demo_title), stringResource(R.string.set_d_explore_demo)) { session.chooseDemo() } }
             MenuItem(Icons.Filled.Info, stringResource(R.string.about), stringResource(R.string.set_d_about)) { onSection("about") }
         }
     }
@@ -138,14 +149,15 @@ private fun MenuItem(icon: ImageVector, label: String, description: String, onCl
 fun SettingsSectionScreen(section: String, onBack: () -> Unit) {
     val title = when (section) {
         "business" -> R.string.business_profile; "backup" -> R.string.backup_restore; "language" -> R.string.language
-        "templates" -> R.string.reminder_templates; "account" -> R.string.acc_title; "updates" -> R.string.upd_title; "license" -> R.string.license_info; "demo" -> R.string.demo_data; else -> R.string.about
+        "demo-reset" -> R.string.demo_reset; "templates" -> R.string.reminder_templates; "account" -> R.string.acc_title; "updates" -> R.string.upd_title; "license" -> R.string.license_info; "demo" -> R.string.demo_data; else -> R.string.about
     }
     val edition = LocalContainer.current.edition
     Column {
         SMTopBar(if (section == "license" && edition != null) edition.settingsTitle() else stringResource(title), onBack = onBack)
         when (section) {
             "business" -> BusinessSection()
-            "backup" -> BackupSection()
+            "backup" -> if (LocalContainer.current.demoMode) DemoBackupNote() else BackupSection()
+            "demo-reset" -> DemoResetSection()
             "updates" -> LocalContainer.current.updates?.let { com.smartmanager.installments.ui.update.UpdateSection(it) }
             "account" -> LocalContainer.current.access?.let { com.smartmanager.installments.ui.access.AccountPlanSection(it) }
             "language" -> LanguageSection()
@@ -155,6 +167,32 @@ fun SettingsSectionScreen(section: String, onBack: () -> Unit) {
             else -> AboutSection()
         }
     }
+}
+
+/** The demo shop is excluded from every backup, so the real business's local and cloud backups can never be overwritten by demo data. */
+@Composable
+private fun DemoBackupNote() {
+    ContentColumn {
+        SettingsCard(stringResource(R.string.backup_restore)) {
+            InfoBanner(stringResource(R.string.demo_backup_note), Brand.Navy, Brand.BlueSoft)
+        }
+    }
+}
+
+@Composable
+private fun DemoResetSection() {
+    val demo = com.smartmanager.installments.ui.welcome.LocalDemoActions.current
+    var confirm by remember { mutableStateOf(false) }
+    ContentColumn {
+        SettingsCard(stringResource(R.string.demo_reset)) {
+            Text(stringResource(R.string.demo_reset_msg))
+            PrimaryButton(stringResource(R.string.demo_reset), { confirm = true }, orange = true)
+        }
+    }
+    if (confirm && demo != null) com.smartmanager.installments.ui.components.ConfirmDialog(
+        stringResource(R.string.demo_reset), stringResource(R.string.demo_reset_msg), stringResource(R.string.demo_reset),
+        destructive = true, onConfirm = { confirm = false; demo.reset() }, onDismiss = { confirm = false },
+    )
 }
 
 @Composable

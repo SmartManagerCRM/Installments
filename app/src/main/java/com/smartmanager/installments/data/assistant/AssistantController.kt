@@ -30,14 +30,33 @@ data class AssistantUi(
  * Needs the user's one-time consent: questions go to the assistant service, and ONLY the small results of read-only queries
  * the assistant asks the app to run are sent along with them - never the database.
  */
+/** Who the assistant service sees: the registered installation (real business) or a throw-away "demo-..." id (demo environment: nothing is registered). */
+interface AssistantIdentity {
+    fun credentials(): Pair<String, String>
+    suspend fun register()
+}
+
+class AccessIdentity(private val access: AccessRuntime) : AssistantIdentity {
+    override fun credentials() = identity.credentials()
+    override suspend fun register() { identity.register() }
+}
+
+class DemoIdentity(context: Context) : AssistantIdentity {
+    private val prefs = context.getSharedPreferences("smi_demo", Context.MODE_PRIVATE)
+    private val id: String = prefs.getString("assistant_id", null) ?: ("demo-" + java.util.UUID.randomUUID().toString().replace("-", "")).also { prefs.edit().putString("assistant_id", it).apply() }
+    override fun credentials() = id to "demo"
+    override suspend fun register() {}
+}
+
 class AssistantController(
     context: Context,
     private val api: AssistantApi,
     private val tools: AssistantTools,
-    private val access: AccessRuntime,
+    private val identity: AssistantIdentity,
+    prefsName: String = "smi_assistant",
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) {
-    private val prefs = context.getSharedPreferences("smi_assistant", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(AssistantUi(consented = prefs.getBoolean("consent", false)))
     val state: StateFlow<AssistantUi> = _state.asStateFlow()
     private var history: List<ChatMsg> = emptyList()
@@ -55,10 +74,10 @@ class AssistantController(
         _state.value = _state.value.copy(messages = _state.value.messages + UiMsg(true, q), busy = true, error = null)
         job = scope.launch {
             val agent = AssistantAgent(api, tools)
-            val (inst, key) = access.assistantCredentials()
+            val (inst, key) = identity.credentials()
             var out = withContext(Dispatchers.IO) { agent.ask(history, q, inst, key, language) }
             if (out.error == AssistantError.UNKNOWN_INSTALLATION) { // first start was offline: register now and retry once
-                withContext(Dispatchers.IO) { access.registerNow() }
+                withContext(Dispatchers.IO) { identity.register() }
                 out = withContext(Dispatchers.IO) { agent.ask(history, q, inst, key, language) }
             }
             val answer = out.answer

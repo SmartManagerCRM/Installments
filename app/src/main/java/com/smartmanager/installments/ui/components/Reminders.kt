@@ -46,6 +46,7 @@ fun rememberReminderLauncher(): (ReminderRequest) -> Unit {
     val noWhatsapp = stringResource(R.string.msg_whatsapp_missing)
     val lang = remember { Locale.getDefault().language }
     val failed = stringResource(R.string.msg_whatsapp_failed)
+    val demoNoSend = stringResource(R.string.demo_no_send)
     return { r ->
         scope.launch {
             // Nothing in here may crash the app: any failure becomes a short message instead.
@@ -61,7 +62,11 @@ fun rememberReminderLauncher(): (ReminderRequest) -> Unit {
                 )
                 val message = ReminderTemplates.render(settings.template(lang, r.type), values).trim()
                 val url = WhatsAppLink.build(r.phone, settings.countryCode, message)
-                if (url == null) {
+                if (c.demoMode) {
+                    // Demo shop: customers are fictitious, so nothing is opened or sent. The prepared message is still logged like a real one.
+                    runCatching { c.collection.recordReminderPrepared(r.customerId, r.contractId, r.type, message) }
+                    snack.showSnackbar(demoNoSend)
+                } else if (url == null) {
                     snack.showSnackbar(invalidPhone)
                 } else {
                     ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

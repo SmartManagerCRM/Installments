@@ -39,41 +39,59 @@ class AppContainer(
     val db: AppDatabase,
     val clock: AppClock,
     secrets: SecretStore,
-    keyRing: PublicKeyRing,
+    private val keyRing: PublicKeyRing,
+    /** True only for the demo shop's own container (separate database, no account / trial / license / backup / update machinery). */
+    val demoMode: Boolean = false,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val ticker = TodayTicker(clock)
     val license = LicenseManager(db, clock, secrets, keyRing, BuildConfig.VERSION_NAME)
     /** Null in the direct (offline license) edition; the Google Play subscription edition otherwise. See Edition.kt. */
-    val edition: EditionRuntime? = EditionFactory.create(context)
-    /** Optional accounts + server trial + payments (direct edition). Null unless a backend URL AND its public key are built in. */
-    val access: com.smartmanager.installments.data.access.AccessRuntime? =
-        if (edition == null) AccessFactory.create(context, secrets, clock, license) else null
-    /** Free AI business assistant (only where the backend is configured: it runs on the backend's Cloudflare Workers AI). */
-    val assistant: com.smartmanager.installments.data.assistant.AssistantController? = access?.let { a ->
-        val api = com.smartmanager.installments.core.assistant.AssistantApi(BuildConfig.ACTIVATION_URL)
-        if (api.configured) com.smartmanager.installments.data.assistant.AssistantController(
-            context, api, com.smartmanager.installments.data.assistant.AssistantTools(db, clock), a,
-        ) else null
+    val edition: EditionRuntime? = if (demoMode) null else EditionFactory.create(context)
+    /**
+     * Optional accounts + server trial + payments (direct edition). Null unless a backend URL AND its public key are built in.
+     * Created on FIRST USE, i.e. only when the real business is opened: the welcome screen and the demo never register this phone or start a trial.
+     */
+    private val accessLazy = lazy { if (demoMode || edition != null) null else AccessFactory.create(context, secrets, clock, license) }
+    val access: com.smartmanager.installments.data.access.AccessRuntime? get() = accessLazy.value
+    val accessStarted: Boolean get() = accessLazy.isInitialized()
+    /** Free AI business assistant (only where the backend is configured: it runs on the backend's Cloudflare Workers AI). In the demo it answers from the DEMO shop only. */
+    val assistant: com.smartmanager.installments.data.assistant.AssistantController? by lazy {
+        val tools = com.smartmanager.installments.data.assistant.AssistantTools(db, clock)
+        if (demoMode) {
+            val api = com.smartmanager.installments.core.assistant.AssistantApi(BuildConfig.ACTIVATION_URL, productId = BuildConfig.ACTIVATION_PRODUCT_ID)
+            if (api.configured) com.smartmanager.installments.data.assistant.AssistantController(context, api, tools, com.smartmanager.installments.data.assistant.DemoIdentity(context), "smi_assistant_demo") else null
+        } else access?.let { a ->
+            val api = com.smartmanager.installments.core.assistant.AssistantApi(BuildConfig.ACTIVATION_URL)
+            if (api.configured) com.smartmanager.installments.data.assistant.AssistantController(context, api, tools, com.smartmanager.installments.data.assistant.AccessIdentity(a)) else null
+        }
     }
     /** In-app updates for the directly distributed APK (never in the Google Play edition, which updates through Google Play). */
     val updates: com.smartmanager.installments.data.update.UpdateManager? =
-        if (edition == null && BuildConfig.UPDATE_FEED_URL.isNotBlank())
+        if (!demoMode && edition == null && BuildConfig.UPDATE_FEED_URL.isNotBlank())
             com.smartmanager.installments.data.update.UpdateManager(context, BuildConfig.VERSION_CODE.toLong(), BuildConfig.UPDATE_FEED_URL) else null
-    private val writeGuard = edition?.writeGuard
-        ?: access?.let { a -> WriteGuard { if (!a.granted.value) license.writeGuard.check() } }  // legacy license OR entitlement
-        ?: license.writeGuard
+    private val writeGuard = when {
+        demoMode -> WriteGuard { }                     // the demo shop is always fully editable; it grants nothing outside itself
+        edition != null -> edition.writeGuard
+        else -> WriteGuard { val a = access; if (a == null || !a.granted.value) license.writeGuard.check() }  // legacy license OR entitlement
+    }
     val settings = SettingsRepository(db)
     val ledger = LedgerRepository(db, clock, writeGuard)
     val customers = CustomerRepository(db, clock, writeGuard)
     val products = ProductRepository(db, clock, writeGuard)
     val collection = CollectionRepository(db, clock, writeGuard)
     val backupSecrets: BackupSecretStore = KeystoreBackupSecretStore(context)
-    val backup = BackupService(context, db, clock, BuildConfig.VERSION_NAME, BuildConfig.APPLICATION_ID, safetySecret = { backupSecrets.getOrCreate() })
-    val backupManager = BackupManager(
-        context, backup, backupSecrets, clock, BackupHistory(File(context.filesDir, "backup-history.json")), LocalDestination.create(context),
-    )
+    // Lazy and never touched by the demo: the demo shop has no backups, so it can never write into (or restore over) the owner's real backups.
+    val backup by lazy { BackupService(context, db, clock, BuildConfig.VERSION_NAME, BuildConfig.APPLICATION_ID, safetySecret = { backupSecrets.getOrCreate() }) }
+    val backupManager by lazy {
+        BackupManager(context, backup, backupSecrets, clock, BackupHistory(File(context.filesDir, if (demoMode) "backup-history-demo.json" else "backup-history.json")), LocalDestination.create(context))
+    }
     val demo = DemoData(db, ledger, clock)
+    /** First-launch welcome / demo / real switch. Only the real container has one. */
+    val session: com.smartmanager.installments.data.demo.DemoSession? =
+        if (demoMode) null else com.smartmanager.installments.data.demo.DemoSession(context, db, clock) { demoDb ->
+            AppContainer(context, demoDb, clock, com.smartmanager.installments.data.repo.InMemorySecretStore(), keyRing, demoMode = true)
+        }
     val reports = ReportBuilder(context, db, settings, clock)
     val pdf = PdfService(context, db, settings, reports, clock)
 

@@ -47,6 +47,13 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.smartmanager.installments.AppContainer
+import com.smartmanager.installments.data.demo.DemoSession
+import com.smartmanager.installments.data.demo.EntryMode
+import com.smartmanager.installments.ui.welcome.DemoActions
+import com.smartmanager.installments.ui.welcome.DemoBar
+import com.smartmanager.installments.ui.welcome.LocalDemoActions
+import com.smartmanager.installments.ui.welcome.WelcomeScreen
+import kotlinx.coroutines.launch
 import com.smartmanager.installments.R
 import com.smartmanager.installments.core.licensing.LicenseStatus
 import com.smartmanager.installments.data.repo.AppSettings
@@ -66,8 +73,32 @@ private val NOT_USABLE = setOf(
     LicenseStatus.UNKNOWN_KEY, LicenseStatus.WRONG_PRODUCT, LicenseStatus.UNSUPPORTED_VERSION,
 )
 
+/** Entry point: first-launch welcome (Explore demo / Sign in), the demo shop, or the owner's real business. */
 @Composable
 fun AppRoot(container: AppContainer, windowSize: WindowSizeClass) {
+    val session = container.session
+    if (session == null) { RealRoot(container, windowSize); return }
+    val mode by session.mode.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { session.resolveInitial() }
+    SmartManagerTheme {
+        container.updates?.let { com.smartmanager.installments.ui.update.UpdateDialog(it) }
+        when (mode) {
+            EntryMode.LOADING -> Box(Modifier.fillMaxSize().background(Brand.Background), contentAlignment = androidx.compose.ui.Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+            EntryMode.WELCOME -> WelcomeScreen(onDemo = session::chooseDemo, onSignIn = session::chooseReal)
+            EntryMode.DEMO -> DemoRoot(session, windowSize)
+            EntryMode.REAL -> RealRoot(container, windowSize, themed = false)
+        }
+    }
+}
+
+@Composable
+private fun RealRoot(container: AppContainer, windowSize: WindowSizeClass, themed: Boolean = true) {
+    if (themed) SmartManagerTheme { container.updates?.let { com.smartmanager.installments.ui.update.UpdateDialog(it) }; RealContent(container, windowSize) }
+    else RealContent(container, windowSize)
+}
+
+@Composable
+private fun RealContent(container: AppContainer, windowSize: WindowSizeClass) {
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val lic by container.license.state.collectAsStateWithLifecycle()
     val ready by container.license.ready.collectAsStateWithLifecycle()
@@ -81,21 +112,57 @@ fun AppRoot(container: AppContainer, windowSize: WindowSizeClass) {
     val accessGranted by (access?.granted ?: remember { MutableStateFlow(false) }).collectAsStateWithLifecycle()
     var showLegacy by rememberSaveable { mutableStateOf(false) }
 
-    SmartManagerTheme {
-        container.updates?.let { com.smartmanager.installments.ui.update.UpdateDialog(it) }
-        ProvideAppLocals(container, fmt, settings, readOnly = if (edition != null) !editionWrites else !(lic.allowsWrites || accessGranted)) {
-            CompositionLocalProvider(LocalSnack provides snack) {
-                when {
-                    edition != null -> edition.Gate { MainShell(windowSize, snack, licenseBanner = false) }
-                    !ready -> Box(Modifier.fillMaxSize().background(Brand.Background), contentAlignment = androidx.compose.ui.Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
-                    // Accounts/trial are optional and only exist when a backend is configured. The legacy offline license always wins and is never bypassed.
-                    lic.status in NOT_USABLE && access != null && !showLegacy ->
-                        AccessGate(access, onLegacyActivation = { showLegacy = true }) { MainShell(windowSize, snack, licenseBanner = false) }
-                    lic.status in NOT_USABLE && access != null -> ActivationScreen(onContinueReadOnly = { showLegacy = false })
-                    lic.status in NOT_USABLE && !readOnlyChosen -> ActivationScreen(onContinueReadOnly = { readOnlyChosen = true })
-                    else -> MainShell(windowSize, snack)
+    ProvideAppLocals(container, fmt, settings, readOnly = if (edition != null) !editionWrites else !(lic.allowsWrites || accessGranted)) {
+        CompositionLocalProvider(LocalSnack provides snack) {
+            when {
+                edition != null -> edition.Gate { MainShell(windowSize, snack, licenseBanner = false) }
+                !ready -> Box(Modifier.fillMaxSize().background(Brand.Background), contentAlignment = androidx.compose.ui.Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+                // Accounts/trial are optional and only exist when a backend is configured. The legacy offline license always wins and is never bypassed.
+                lic.status in NOT_USABLE && access != null && !showLegacy ->
+                    AccessGate(access, onLegacyActivation = { showLegacy = true }) { MainShell(windowSize, snack, licenseBanner = false) }
+                lic.status in NOT_USABLE && access != null -> ActivationScreen(onContinueReadOnly = { showLegacy = false })
+                lic.status in NOT_USABLE && !readOnlyChosen -> ActivationScreen(onContinueReadOnly = { readOnlyChosen = true })
+                else -> MainShell(windowSize, snack)
+            }
+        }
+    }
+}
+
+/** The demo shop: the SAME screens, repositories and calculators as a real business, on its own database and its own container. */
+@Composable
+private fun DemoRoot(session: DemoSession, windowSize: WindowSizeClass) {
+    val demo by session.demo.collectAsStateWithLifecycle()
+    val failed by session.error.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { session.prepareDemo() }
+    val container = demo
+    if (container == null) {
+        Box(Modifier.fillMaxSize().background(Brand.Background), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
+                if (failed) {
+                    Text(stringResource(R.string.demo_failed), color = Brand.Red)
+                    com.smartmanager.installments.ui.components.SecondaryButton(stringResource(R.string.demo_retry), { session.chooseDemo() }, Modifier.padding(top = 16.dp))
+                    com.smartmanager.installments.ui.components.SecondaryButton(stringResource(R.string.demo_exit), { session.exitToWelcome() }, Modifier.padding(top = 8.dp))
+                } else {
+                    androidx.compose.material3.CircularProgressIndicator()
+                    Text(stringResource(R.string.demo_preparing), color = Brand.Navy, modifier = Modifier.padding(top = 16.dp))
                 }
             }
+        }
+        // retry re-enters composition with the same mode: relaunch the preparation
+        LaunchedEffect(failed) { if (!failed) session.prepareDemo() }
+        return
+    }
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val lang = LocalConfiguration.current.locales[0].language
+    val fmt = remember(lang, settings.dateFormat, settings.currency) { Formatters(lang, settings.dateFormat, settings.currency) }
+    val snack = remember { SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val actions = remember(session) {
+        DemoActions(exit = session::exitToWelcome, startTrial = session::chooseReal, reset = { scope.launch { session.resetDemo() } })
+    }
+    ProvideAppLocals(container, fmt, settings, readOnly = false) {
+        CompositionLocalProvider(LocalSnack provides snack, LocalDemoActions provides actions) {
+            MainShell(windowSize, snack, licenseBanner = false)
         }
     }
 }
@@ -144,6 +211,7 @@ internal fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState, li
                 }
             }
             Column(Modifier.weight(1f).fillMaxSize()) {
+                if (LocalContainer.current.demoMode) DemoBar()
                 LocalContainer.current.updates?.let { com.smartmanager.installments.ui.update.UpdateBanner(it) }
                 if (licenseBanner) LicenseBanner { nav.navigate(Routes.settingsSection("license")) }
                 AppNavHost(nav, wide)

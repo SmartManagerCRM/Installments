@@ -54,6 +54,7 @@ abstract class UiBase {
         val kp = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
         val ring = PublicKeyRing.fromPems(listOf("-----BEGIN PUBLIC KEY-----\n" + Base64.getMimeEncoder().encodeToString(kp.public.encoded) + "\n-----END PUBLIC KEY-----"))
         container = AppContainer(env.context, env.db, env.clock, InMemorySecretStore(), ring)
+        container.session?.chooseReal()   // these tests exercise the real business, not the first-launch welcome screen
         runBlocking {
             container.license.refresh()
             if (activate) {

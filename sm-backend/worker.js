@@ -760,16 +760,23 @@ export function assistantProfile(productId) { return ASSISTANT_PROFILES[productI
 
 async function assistantChat(request, store, env, ip, now) {
   const body = await readJson(request, 100_000);
-  const inst = await store.installation(String(body.installationId || ''));
-  if (!inst) throw new HttpError('unknown_installation', 404);
-  const keyHash = await sha256Hex(`${env.APP_SECRET}|dev|${inst.product_id}|${body.deviceKey}`);
-  if (!constantTimeEqual(keyHash, inst.device_key_hash)) throw new HttpError('unauthorized', 401);
+  // The in-app DEMO environment (fictional shop) uses the assistant WITHOUT registering the phone: no installation row, no trial, no user in the admin.
+  // It is identified by a random "demo-..." id the app made up and is limited per id and per IP, so it can neither consume a trial nor be used to farm the AI.
+  const demoId = typeof body.installationId === 'string' && /^demo-[A-Za-z0-9_-]{12,64}$/.test(body.installationId) && body.demo === true ? body.installationId : null;
+  let inst = null;
+  if (!demoId) {
+    inst = await store.installation(String(body.installationId || ''));
+    if (!inst) throw new HttpError('unknown_installation', 404);
+    const keyHash = await sha256Hex(`${env.APP_SECRET}|dev|${inst.product_id}|${body.deviceKey}`);
+    if (!constantTimeEqual(keyHash, inst.device_key_hash)) throw new HttpError('unauthorized', 401);
+  }
   if (!env.AI) throw new HttpError('assistant_not_configured', 503);
-  const profile = assistantProfile(inst.product_id);
+  const profile = assistantProfile(inst ? inst.product_id : String(body.productId || ''));
   if (!profile) throw new HttpError('assistant_not_configured', 503);
   const TOOL_NAMES = new Set(profile.tools.map((t) => t.name));
   const day = 86_400_000;
-  if (!(await store.rateHit('ai-inst:' + inst.id, day, Number(env.ASSISTANT_DAILY_LIMIT || 60), now))) throw new HttpError('daily_limit', 429);
+  if (demoId) { if (!(await store.rateHit('ai-demo:' + demoId, day, Number(env.ASSISTANT_DEMO_DAILY_LIMIT || 30), now))) throw new HttpError('daily_limit', 429); }
+  else if (!(await store.rateHit('ai-inst:' + inst.id, day, Number(env.ASSISTANT_DAILY_LIMIT || 60), now))) throw new HttpError('daily_limit', 429);
   if (!(await store.rateHit('ai-ip:' + ip, day, 400, now))) throw new HttpError('daily_limit', 429);
 
   const msgs = Array.isArray(body.messages) ? body.messages : [];

@@ -39,8 +39,11 @@ abstract class AppDatabase : RoomDatabase() {
          */
         val MIGRATIONS: Array<androidx.room.migration.Migration> = arrayOf()
 
-        fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, NAME)
+        /** The demo environment lives in its OWN database file: it can never read or write the real business data (and vice versa). */
+        const val DEMO_NAME = "smartmanager_demo_store.db"
+
+        fun build(context: Context, name: String = NAME): AppDatabase =
+            Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name)
                 .addMigrations(*MIGRATIONS)
                 .build()
     }

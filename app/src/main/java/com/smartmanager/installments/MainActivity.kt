@@ -34,7 +34,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         // Re-evaluate the date (overdue flips at midnight / after a date change) and the license (expiry, clock changes).
         container.ticker.refresh()
-        container.access?.onResume()
+        if (container.accessStarted) container.access?.onResume()   // never starts the account/trial machinery just by opening the app (welcome / demo)
+        container.session?.demo?.value?.ticker?.refresh()
         container.updates?.check()
         container.edition?.onResume()
         lifecycleScope.launch { container.license.refresh() }

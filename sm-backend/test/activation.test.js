@@ -339,6 +339,19 @@ test('assistant: daily limit per installation and graceful message when the free
   const down = await chat(w, s, [{ role: 'user', content: 'hi' }]); assert.equal(down.status, 503); assert.equal((await down.json()).error, 'assistant_unavailable');
 });
 
+test('assistant: the demo identity works without registering anything (no installation, no trial, no user) and has its own small limit', async () => {
+  const w = await world({ ASSISTANT_DEMO_DAILY_LIMIT: '2' });
+  w.env.AI = fakeAi(() => ({ response: 'demo answer' }));
+  const before = w.db.raw.prepare('SELECT COUNT(*) AS n FROM installations').get().n;
+  const demo = (extra = {}) => w.req('POST', '/v1/assistant/chat', { body: { installationId: 'demo-abcdefghijklmnop', deviceKey: 'x', demo: true, productId: 'smartmanager.installments', messages: [{ role: 'user', content: 'hi' }], language: 'en', ...extra } });
+  assert.equal((await demo()).status, 200); assert.equal((await demo()).status, 200);
+  assert.equal((await demo()).status, 429, 'per-demo-id daily limit');
+  assert.equal((await demo({ installationId: 'demo-short' })).status, 404, 'malformed demo ids are treated as an unknown installation');
+  assert.equal((await demo({ demo: false })).status, 404, 'an id starting with demo- is only special when the demo flag is set');
+  assert.equal((await demo({ installationId: 'demo-zzzzzzzzzzzzzzzz', productId: 'nope' })).status, 503, 'unknown product has no assistant');
+  assert.equal(w.db.raw.prepare('SELECT COUNT(*) AS n FROM installations').get().n, before, 'nothing was registered');
+});
+
 // ----------------------------------------------------------------------------- All users (admin)
 test('admin: All users lists every installation (anonymous and signed in) with status, filters, paging and stats', async () => {
   const w = await world(); await w.seedPlans();

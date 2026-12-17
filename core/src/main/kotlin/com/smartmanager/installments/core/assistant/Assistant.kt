@@ -34,7 +34,7 @@ sealed interface AssistantResult<out T> {
     data class Err(val error: AssistantError) : AssistantResult<Nothing>
 }
 
-class AssistantApi(baseUrl: String, private val http: HttpTransport = UrlConnectionTransport(connectMs = 10_000, readMs = 60_000)) {
+class AssistantApi(baseUrl: String, private val http: HttpTransport = UrlConnectionTransport(connectMs = 10_000, readMs = 60_000), private val productId: String = "") {
     private val base = baseUrl.trimEnd('/')
     val configured = base.startsWith("https://") || base.startsWith("http://localhost") || base.startsWith("http://127.0.0.1")
 
@@ -50,6 +50,8 @@ class AssistantApi(baseUrl: String, private val http: HttpTransport = UrlConnect
         if (!configured) return AssistantResult.Err(AssistantError.NOT_CONFIGURED)
         val body = buildJsonObject {
             put("installationId", installationId); put("deviceKey", deviceKey); put("language", language)
+            // The demo environment's "demo-..." identity is never registered anywhere (no trial, no user); the server answers it with its own small limits.
+            if (installationId.startsWith("demo-")) { put("demo", true); put("productId", productId) }
             put("messages", JsonArray(messages.map(::encode)))
         }
         return try {
