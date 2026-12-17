@@ -595,4 +595,27 @@
     <string name="acc_sign_in">Se connecter</string>
     <string name="acc_strip_signed_out">Non connecté</string>
     <string name="acc_strip_demo">Vous êtes dans la démo</string>
+    <string name="bk2_responsibility">Vos données n\'existent que sur ce téléphone. Vous devez conserver vos sauvegardes en lieu sûr (Google Drive, e-mail à vous-même, ordinateur). Les sauvegardes sont chiffrées et jamais envoyées à SmartManager.</string>
+    <string name="bk2_auto_title">Sauvegarde automatique et cloud</string>
+    <string name="bk2_auto_text">Des sauvegardes chiffrées sont faites automatiquement une fois par jour et 10 minutes après chaque modification, application ouverte. Connectez un fichier Google Drive, Dropbox ou OneDrive pour garder une copie hors du téléphone.</string>
+    <string name="bk2_auto_toggle">Sauvegarder automatiquement</string>
+    <string name="bk2_last_ok">Dernière sauvegarde réussie</string>
+    <string name="bk2_none">Aucune pour l\'instant</string>
+    <string name="bk2_cloud_connect">Connecter Drive / Dropbox / OneDrive</string>
+    <string name="bk2_cloud_connected">Fichier cloud connecté</string>
+    <string name="bk2_cloud_hint">Vous choisissez une fois l\'emplacement du fichier dans le sélecteur du système (choisissez votre application cloud). L\'application le met ensuite à jour. Elle ne voit jamais votre mot de passe cloud.</string>
+    <string name="bk2_folder_adv">Dossier de sauvegarde (avancé)</string>
+    <string name="bk2_create">Créer une sauvegarde</string>
+    <string name="bk2_protect">Protéger par une phrase secrète (recommandé)</string>
+    <string name="bk2_pass">Phrase secrète (8 caractères min.)</string>
+    <string name="bk2_pass2">Répéter la phrase secrète</string>
+    <string name="bk2_pass_short">Au moins 8 caractères.</string>
+    <string name="bk2_pass_mismatch">Les phrases secrètes ne correspondent pas.</string>
+    <string name="bk2_pass_warn">Si vous perdez cette phrase secrète, la sauvegarde ne pourra plus jamais être ouverte. Nous ne pouvons pas la récupérer.</string>
+    <string name="bk2_key_note">Sans phrase secrète, la sauvegarde reste chiffrée avec votre clé de récupération (voir Afficher la clé de récupération).</string>
+    <string name="bk2_create_btn">Créer et partager la sauvegarde</string>
+    <string name="bk2_share_hint">Choisissez où l\'enregistrer : Google Drive, Fichiers, WhatsApp à vous-même ou e-mail.</string>
+    <string name="bk2_restore_intro">Choisissez un fichier de sauvegarde. Il est entièrement vérifié avant tout changement, et une restauration échouée laisse vos données actuelles intactes.</string>
+    <string name="bk2_phone_backups">Sauvegardes enregistrées sur ce téléphone</string>
+    <string name="bk2_license_note">Les sauvegardes n\'incluent jamais votre licence ni votre compte. La restauration sur un autre téléphone ne l\'y active pas.</string>
 </resources>

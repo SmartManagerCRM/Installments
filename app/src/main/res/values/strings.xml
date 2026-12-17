@@ -595,4 +595,27 @@
     <string name="acc_sign_in">Sign in</string>
     <string name="acc_strip_signed_out">Not signed in</string>
     <string name="acc_strip_demo">You are in the demo</string>
+    <string name="bk2_responsibility">Your data exists only on this phone. You are responsible for keeping backups somewhere safe (Google Drive, e-mail to yourself, a computer). Backups are encrypted and never sent to SmartManager.</string>
+    <string name="bk2_auto_title">Automatic &amp; cloud backup</string>
+    <string name="bk2_auto_text">Encrypted backups are made automatically once a day and 10 minutes after you change data, while the app is open. Connect a file in Google Drive, Dropbox or OneDrive to keep a copy off this phone.</string>
+    <string name="bk2_auto_toggle">Back up automatically</string>
+    <string name="bk2_last_ok">Last successful backup</string>
+    <string name="bk2_none">None yet</string>
+    <string name="bk2_cloud_connect">Connect Drive / Dropbox / OneDrive</string>
+    <string name="bk2_cloud_connected">Cloud file connected</string>
+    <string name="bk2_cloud_hint">You choose a file location once in the system picker (pick your cloud app there). The app then keeps that file up to date. It never sees your cloud password.</string>
+    <string name="bk2_folder_adv">Backup folder (advanced)</string>
+    <string name="bk2_create">Create backup</string>
+    <string name="bk2_protect">Protect with a passphrase (recommended)</string>
+    <string name="bk2_pass">Passphrase (8+ characters)</string>
+    <string name="bk2_pass2">Repeat passphrase</string>
+    <string name="bk2_pass_short">At least 8 characters.</string>
+    <string name="bk2_pass_mismatch">Passphrases don\'t match.</string>
+    <string name="bk2_pass_warn">If you lose this passphrase, the backup can never be opened. We cannot recover it.</string>
+    <string name="bk2_key_note">Without a passphrase the backup is still encrypted, with your recovery key (see Show recovery key above).</string>
+    <string name="bk2_create_btn">Create &amp; share backup</string>
+    <string name="bk2_share_hint">Choose where to save it, e.g. Google Drive, Files, WhatsApp to yourself or e-mail.</string>
+    <string name="bk2_restore_intro">Choose a backup file. It is checked completely before anything changes, and a failed restore leaves your current data untouched.</string>
+    <string name="bk2_phone_backups">Backups saved on this phone</string>
+    <string name="bk2_license_note">Backups never include your license or account. Restoring on another phone does not activate it there.</string>
 </resources>

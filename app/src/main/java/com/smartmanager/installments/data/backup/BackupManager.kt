@@ -113,8 +113,9 @@ class BackupManager(
     suspend fun readCloudFile(): ByteArray? = cloudFileUri?.let { fileFactory(Uri.parse(it)).read("") }
 
     /** Writes a fresh encrypted backup to a private cache file and returns it, ready to hand to the system "Share" sheet (any cloud app, e-mail, USB…). */
-    suspend fun createShareFile(): java.io.File {
-        val bytes = service.createEncryptedBackup(secrets.getOrCreate())
+    suspend fun createShareFile(passphrase: String? = null): java.io.File {
+        // With a passphrase the file opens with that passphrase (the owner chose it); otherwise with the phone's recovery key. Always encrypted.
+        val bytes = service.createEncryptedBackup(passphrase ?: secrets.getOrCreate())
         val dir = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
         dir.listFiles()?.filter { it.name.endsWith(BACKUP_EXT) }?.forEach { it.delete() }
         return java.io.File(dir, fileName()).also { it.writeBytes(bytes) }

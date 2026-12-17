@@ -595,4 +595,27 @@
     <string name="acc_sign_in">تسجيل الدخول</string>
     <string name="acc_strip_signed_out">غير مسجّل الدخول</string>
     <string name="acc_strip_demo">أنت في النسخة التجريبية</string>
+    <string name="bk2_responsibility">بياناتك موجودة على هذا الهاتف فقط. أنت مسؤول عن حفظ النسخ الاحتياطية في مكان آمن (Google Drive أو بريدك الإلكتروني أو حاسوب). النسخ مشفّرة ولا تُرسل أبدًا إلى SmartManager.</string>
+    <string name="bk2_auto_title">النسخ الاحتياطي التلقائي والسحابي</string>
+    <string name="bk2_auto_text">تُنشأ نسخ احتياطية مشفّرة تلقائيًا مرة يوميًا وبعد 10 دقائق من أي تعديل أثناء فتح التطبيق. اربط ملفًا في Google Drive أو Dropbox أو OneDrive للاحتفاظ بنسخة خارج هذا الهاتف.</string>
+    <string name="bk2_auto_toggle">نسخ احتياطي تلقائي</string>
+    <string name="bk2_last_ok">آخر نسخة ناجحة</string>
+    <string name="bk2_none">لا يوجد بعد</string>
+    <string name="bk2_cloud_connect">ربط Drive / Dropbox / OneDrive</string>
+    <string name="bk2_cloud_connected">تم ربط الملف السحابي</string>
+    <string name="bk2_cloud_hint">تختار موقع الملف مرة واحدة من منتقي النظام (اختر تطبيقك السحابي). ثم يحدّث التطبيق الملف تلقائيًا ولا يرى كلمة مرور حسابك السحابي أبدًا.</string>
+    <string name="bk2_folder_adv">مجلد النسخ الاحتياطي (متقدم)</string>
+    <string name="bk2_create">إنشاء نسخة احتياطية</string>
+    <string name="bk2_protect">الحماية بعبارة سر (موصى بها)</string>
+    <string name="bk2_pass">عبارة السر (8 أحرف أو أكثر)</string>
+    <string name="bk2_pass2">أعد كتابة عبارة السر</string>
+    <string name="bk2_pass_short">8 أحرف على الأقل.</string>
+    <string name="bk2_pass_mismatch">عبارتا السر غير متطابقتين.</string>
+    <string name="bk2_pass_warn">إذا فقدت عبارة السر هذه فلن يمكن فتح النسخة أبدًا ولا يمكننا استرجاعها.</string>
+    <string name="bk2_key_note">بدون عبارة سر تبقى النسخة مشفّرة بمفتاح الاسترداد الخاص بك (انظر عرض مفتاح الاسترداد).</string>
+    <string name="bk2_create_btn">إنشاء النسخة ومشاركتها</string>
+    <string name="bk2_share_hint">اختر مكان الحفظ، مثل Google Drive أو الملفات أو واتساب لنفسك أو البريد الإلكتروني.</string>
+    <string name="bk2_restore_intro">اختر ملف نسخة احتياطية. يُفحص بالكامل قبل أي تغيير، وإذا فشلت الاستعادة تبقى بياناتك الحالية كما هي.</string>
+    <string name="bk2_phone_backups">النسخ المحفوظة على هذا الهاتف</string>
+    <string name="bk2_license_note">لا تتضمن النسخ الاحتياطية ترخيصك أو حسابك. الاستعادة على هاتف آخر لا تفعّله هناك.</string>
 </resources>

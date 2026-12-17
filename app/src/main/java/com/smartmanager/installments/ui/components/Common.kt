@@ -219,12 +219,13 @@ fun SMFilterChip(selected: Boolean, onClick: () -> Unit, label: @Composable () -
 fun Field(
     value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, keyboard: KeyboardType = KeyboardType.Text,
     singleLine: Boolean = true, error: String? = null, readOnly: Boolean = false, minLines: Int = 1, suffix: String? = null,
-    trailing: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null, password: Boolean = false,
 ) {
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) }, modifier = modifier.fillMaxWidth(), singleLine = singleLine,
         isError = error != null, supportingText = error?.let { { Text(it) } }, readOnly = readOnly, minLines = minLines,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard), shape = RoundedCornerShape(14.dp),
+        keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard), shape = RoundedCornerShape(14.dp),
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
             focusedBorderColor = Brand.Blue, unfocusedBorderColor = MaterialTheme.colorScheme.outline, focusedContainerColor = Brand.Surface, unfocusedContainerColor = Brand.Surface,
         ),
