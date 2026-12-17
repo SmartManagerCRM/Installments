@@ -41,6 +41,7 @@ import com.smartmanager.installments.ui.components.InfoBanner
 import com.smartmanager.installments.ui.components.LocalFmt
 import com.smartmanager.installments.ui.components.PrimaryButton
 import com.smartmanager.installments.ui.components.SecondaryButton
+import com.smartmanager.installments.ui.components.SettingsCard
 import com.smartmanager.installments.ui.components.SectionTitle
 import com.smartmanager.installments.ui.theme.Brand
 import java.util.Locale
@@ -98,11 +99,12 @@ fun AccountPlanSection(access: AccessRuntime) {
     ContentColumn {
         InfoBanner(stringResource(R.string.acc_explain), Brand.Navy, Brand.BlueSoft)
         messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) }
-        SectionTitle(stringResource(R.string.acc_plan))
+        SettingsCard(stringResource(R.string.acc_plan)) {
         Text(statusText(s))
         if (s.provisional) Text(stringResource(R.string.acc_provisional), color = Brand.Muted)
+        }
 
-        SectionTitle(stringResource(R.string.acc_account))
+        SettingsCard(stringResource(R.string.acc_account)) {
         if (s.email != null) {
             Text(stringResource(R.string.acc_signed_in_as, s.email!!))
             SecondaryButton(stringResource(R.string.acc_sign_out), { access.signOut() }, enabled = !s.busy)
@@ -117,14 +119,16 @@ fun AccountPlanSection(access: AccessRuntime) {
                 SecondaryButton(stringResource(R.string.cancel), { access.cancelCode() })
             }
         }
+        }
 
-        SectionTitle(stringResource(R.string.acc_upgrade))
+        SettingsCard(stringResource(R.string.acc_upgrade)) {
         if (s.plans.isEmpty()) Text(stringResource(R.string.acc_no_plans), color = Brand.Muted)
         messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) } // shown next to the buttons too, so a failed tap is never silent
         s.plans.forEach { p -> PrimaryButton(planLabel(p), { access.upgrade(p.id) { openBrowser(ctx, it) } }, enabled = !s.busy, orange = true) }
         Text(stringResource(R.string.acc_checkout_note), color = Brand.Muted)
         SecondaryButton(stringResource(R.string.acc_restore_purchase), { access.restorePurchase() }, enabled = !s.busy)
         Text(stringResource(R.string.acc_restore_note), color = Brand.Muted)
+        }
     }
 }
 

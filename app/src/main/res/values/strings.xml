@@ -535,4 +535,26 @@
     <string name="upd_err_corrupt">The downloaded file is damaged. Please try again.</string>
     <string name="upd_err_permission">Allow SmartManager to install updates in the screen that just opened, then tap Update now again.</string>
     <string name="upd_err_install">Could not open the installer. Please try again.</string>
+    <string name="set_group_business">Business</string>
+    <string name="set_group_data">Data & backup</string>
+    <string name="set_group_account">Account & plan</string>
+    <string name="set_group_app">App</string>
+    <string name="set_d_business">Name, logo, currency, receipts</string>
+    <string name="set_d_products">The items you sell</string>
+    <string name="set_d_templates">Messages sent to customers</string>
+    <string name="set_d_backup">Protect and restore your data</string>
+    <string name="set_d_demo">Sample data for testing</string>
+    <string name="set_d_account">Plan, sign-in and upgrade</string>
+    <string name="set_d_license">Activation and edition</string>
+    <string name="set_d_language">Choose the app language</string>
+    <string name="set_d_updates">Check for a new version</string>
+    <string name="set_d_about">Version and information</string>
+    <string name="set_sec_identity">Business details</string>
+    <string name="set_sec_identity_d">Shown on receipts and contracts</string>
+    <string name="set_sec_regional">Currency & dates</string>
+    <string name="set_sec_regional_d">How amounts, dates and phone numbers are shown</string>
+    <string name="set_sec_collect">Collection defaults</string>
+    <string name="set_sec_collect_d">Applied to new contracts and payments</string>
+    <string name="set_sec_receipt">Receipts</string>
+    <string name="set_sec_receipt_d">Text printed at the bottom of every receipt</string>
 </resources>

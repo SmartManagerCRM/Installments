@@ -535,4 +535,26 @@
     <string name="upd_err_corrupt">Le fichier téléchargé est endommagé. Réessayez.</string>
     <string name="upd_err_permission">Autorisez SmartManager à installer des mises à jour dans l’écran qui vient de s’ouvrir, puis touchez à nouveau Mettre à jour.</string>
     <string name="upd_err_install">Impossible d’ouvrir l’installateur. Réessayez.</string>
+    <string name="set_group_business">Activité</string>
+    <string name="set_group_data">Données et sauvegarde</string>
+    <string name="set_group_account">Compte et abonnement</string>
+    <string name="set_group_app">Application</string>
+    <string name="set_d_business">Nom, logo, devise, reçus</string>
+    <string name="set_d_products">Les articles que vous vendez</string>
+    <string name="set_d_templates">Messages envoyés aux clients</string>
+    <string name="set_d_backup">Protéger et restaurer vos données</string>
+    <string name="set_d_demo">Données d\'exemple pour tester</string>
+    <string name="set_d_account">Abonnement, connexion et mise à niveau</string>
+    <string name="set_d_license">Activation et édition</string>
+    <string name="set_d_language">Choisir la langue de l\'application</string>
+    <string name="set_d_updates">Rechercher une nouvelle version</string>
+    <string name="set_d_about">Version et informations</string>
+    <string name="set_sec_identity">Informations de l\'entreprise</string>
+    <string name="set_sec_identity_d">Affichées sur les reçus et contrats</string>
+    <string name="set_sec_regional">Devise et dates</string>
+    <string name="set_sec_regional_d">Affichage des montants, dates et numéros</string>
+    <string name="set_sec_collect">Paramètres d\'encaissement</string>
+    <string name="set_sec_collect_d">Appliqués aux nouveaux contrats et paiements</string>
+    <string name="set_sec_receipt">Reçus</string>
+    <string name="set_sec_receipt_d">Texte en bas de chaque reçu</string>
 </resources>

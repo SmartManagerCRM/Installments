@@ -27,6 +27,7 @@ import com.smartmanager.installments.ui.components.ErrorBanner
 import com.smartmanager.installments.ui.components.InfoBanner
 import com.smartmanager.installments.ui.components.PrimaryButton
 import com.smartmanager.installments.ui.components.SecondaryButton
+import com.smartmanager.installments.ui.components.SettingsCard
 import com.smartmanager.installments.ui.theme.Brand
 
 @Composable
@@ -61,7 +62,7 @@ fun UpdateSection(m: UpdateManager) {
     val s by m.state.collectAsStateWithLifecycle()
     ContentColumn {
         InfoBanner(stringResource(R.string.upd_explain), Brand.Navy, Brand.BlueSoft)
-        Text(stringResource(R.string.version_x, BuildConfig.VERSION_NAME))
+        SettingsCard(stringResource(R.string.upd_title), subtitle = stringResource(R.string.version_x, BuildConfig.VERSION_NAME)) {
         s.problem?.let { ErrorBanner(problemText(it)) }
         if (s.upToDate) InfoBanner("✓ " + stringResource(R.string.upd_up_to_date), Brand.Green, Brand.GreenSoft)
         val info = s.available
@@ -71,6 +72,7 @@ fun UpdateSection(m: UpdateManager) {
             PrimaryButton(stringResource(R.string.upd_update_now), m::update, enabled = !s.downloading, orange = true)
         }
         SecondaryButton(stringResource(R.string.upd_check), { m.check(manual = true) }, enabled = !s.checking && !s.downloading)
+        }
     }
 }
 

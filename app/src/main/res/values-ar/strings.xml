@@ -535,4 +535,26 @@
     <string name="upd_err_corrupt">الملف الذي تم تنزيله تالف. حاول مرة أخرى.</string>
     <string name="upd_err_permission">اسمح لـ SmartManager بتثبيت التحديثات في الشاشة التي فُتحت للتو، ثم اضغط «حدّث الآن» مرة أخرى.</string>
     <string name="upd_err_install">تعذّر فتح المثبّت. حاول مرة أخرى.</string>
+    <string name="set_group_business">النشاط التجاري</string>
+    <string name="set_group_data">البيانات والنسخ الاحتياطي</string>
+    <string name="set_group_account">الحساب والاشتراك</string>
+    <string name="set_group_app">التطبيق</string>
+    <string name="set_d_business">الاسم والشعار والعملة والإيصالات</string>
+    <string name="set_d_products">المنتجات التي تبيعها</string>
+    <string name="set_d_templates">الرسائل المرسلة للزبائن</string>
+    <string name="set_d_backup">حماية بياناتك واستعادتها</string>
+    <string name="set_d_demo">بيانات تجريبية للاختبار</string>
+    <string name="set_d_account">الاشتراك وتسجيل الدخول والترقية</string>
+    <string name="set_d_license">التفعيل والإصدار</string>
+    <string name="set_d_language">اختر لغة التطبيق</string>
+    <string name="set_d_updates">التحقق من وجود إصدار جديد</string>
+    <string name="set_d_about">الإصدار ومعلومات التطبيق</string>
+    <string name="set_sec_identity">بيانات النشاط</string>
+    <string name="set_sec_identity_d">تظهر في الإيصالات والعقود</string>
+    <string name="set_sec_regional">العملة والتواريخ</string>
+    <string name="set_sec_regional_d">طريقة عرض المبالغ والتواريخ وأرقام الهاتف</string>
+    <string name="set_sec_collect">إعدادات التحصيل</string>
+    <string name="set_sec_collect_d">تُطبَّق على العقود والدفعات الجديدة</string>
+    <string name="set_sec_receipt">الإيصالات</string>
+    <string name="set_sec_receipt_d">نص يظهر في أسفل كل إيصال</string>
 </resources>

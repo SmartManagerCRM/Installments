@@ -9,7 +9,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +71,7 @@ import com.smartmanager.installments.ui.components.SMCard
 import com.smartmanager.installments.ui.components.SMTopBar
 import com.smartmanager.installments.ui.components.SecondaryButton
 import com.smartmanager.installments.ui.components.SectionTitle
+import com.smartmanager.installments.ui.components.SettingsCard
 import com.smartmanager.installments.ui.contracts.frequencyLabel
 import com.smartmanager.installments.ui.license.LicenseScreen
 import com.smartmanager.installments.ui.theme.Brand
@@ -83,31 +88,47 @@ fun SettingsMenuScreen(onBack: () -> Unit, onSection: (String) -> Unit, onProduc
     Column {
         SMTopBar(stringResource(R.string.settings), onBack = onBack)
         ContentColumn {
-            MenuItem(Icons.Filled.Business, R.string.business_profile) { onSection("business") }
-            MenuItem(Icons.Filled.Inventory, R.string.products_catalog, onProducts)
-            MenuItem(Icons.Filled.Backup, R.string.backup_restore) { onSection("backup") }
-            MenuItem(Icons.Filled.Language, R.string.language) { onSection("language") }
-            if (c.access != null) MenuItem(Icons.Filled.VerifiedUser, R.string.acc_title) { onSection("account") }
-            MenuItem(Icons.Filled.Chat, R.string.reminder_templates) { onSection("templates") }
             val edition = c.edition
-            if (edition != null) MenuItemText(Icons.Filled.VerifiedUser, edition.settingsTitle()) { onSection("license") }
-            else MenuItem(Icons.Filled.VerifiedUser, R.string.license_info) { onSection("license") }
-            if (BuildConfig.DEMO_DATA_ENABLED || hasDemo) MenuItem(Icons.Filled.Science, R.string.demo_data) { onSection("demo") }
-            if (c.updates != null) MenuItem(Icons.Filled.SystemUpdate, R.string.upd_title) { onSection("updates") }
-            MenuItem(Icons.Filled.Info, R.string.about) { onSection("about") }
+            GroupHeader(R.string.set_group_business)
+            MenuItem(Icons.Filled.Business, stringResource(R.string.business_profile), stringResource(R.string.set_d_business)) { onSection("business") }
+            MenuItem(Icons.Filled.Inventory, stringResource(R.string.products_catalog), stringResource(R.string.set_d_products), onProducts)
+            MenuItem(Icons.Filled.Chat, stringResource(R.string.reminder_templates), stringResource(R.string.set_d_templates)) { onSection("templates") }
+
+            GroupHeader(R.string.set_group_data)
+            MenuItem(Icons.Filled.Backup, stringResource(R.string.backup_restore), stringResource(R.string.set_d_backup)) { onSection("backup") }
+            if (BuildConfig.DEMO_DATA_ENABLED || hasDemo) MenuItem(Icons.Filled.Science, stringResource(R.string.demo_data), stringResource(R.string.set_d_demo)) { onSection("demo") }
+
+            GroupHeader(R.string.set_group_account)
+            if (c.access != null) MenuItem(Icons.Filled.VerifiedUser, stringResource(R.string.acc_title), stringResource(R.string.set_d_account)) { onSection("account") }
+            MenuItem(Icons.Filled.VerifiedUser, edition?.settingsTitle() ?: stringResource(R.string.license_info), stringResource(R.string.set_d_license)) { onSection("license") }
+
+            GroupHeader(R.string.set_group_app)
+            MenuItem(Icons.Filled.Language, stringResource(R.string.language), stringResource(R.string.set_d_language)) { onSection("language") }
+            if (c.updates != null) MenuItem(Icons.Filled.SystemUpdate, stringResource(R.string.upd_title), stringResource(R.string.set_d_updates)) { onSection("updates") }
+            MenuItem(Icons.Filled.Info, stringResource(R.string.about), stringResource(R.string.set_d_about)) { onSection("about") }
         }
     }
 }
 
 @Composable
-private fun MenuItem(icon: ImageVector, label: Int, onClick: () -> Unit) = MenuItemText(icon, stringResource(label), onClick)
+private fun GroupHeader(text: Int) {
+    Text(
+        stringResource(text), Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp),
+        style = MaterialTheme.typography.labelLarge, color = Brand.Muted, fontWeight = FontWeight.Bold,
+    )
+}
 
 @Composable
-private fun MenuItemText(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun MenuItem(icon: ImageVector, label: String, description: String, onClick: () -> Unit) {
     SMCard(Modifier.fillMaxWidth(), onClick = onClick) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Brand.Blue)
-            Text(label, Modifier.weight(1f).padding(horizontal = 14.dp), style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(42.dp).background(Brand.BlueSoft, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Brand.Blue)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(label, style = MaterialTheme.typography.titleSmall, color = Brand.Navy)
+                Text(description, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+            }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Brand.Muted)
         }
     }
@@ -170,28 +191,37 @@ private fun BusinessSection() {
     }
 
     ContentColumn {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val logo = remember(s.logoBase64) { s.logoBase64?.let { runCatching { Base64.decode(it, Base64.DEFAULT).let { b -> BitmapFactory.decodeByteArray(b, 0, b.size) } }.getOrNull() } }
-            if (logo != null) Image(logo.asImageBitmap(), null, Modifier.size(64.dp))
-            SecondaryButton(stringResource(R.string.choose_logo), { pick.launch("image/*") }, Modifier.weight(1f))
+        SettingsCard(stringResource(R.string.set_sec_identity), subtitle = stringResource(R.string.set_sec_identity_d)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val logo = remember(s.logoBase64) { s.logoBase64?.let { runCatching { Base64.decode(it, Base64.DEFAULT).let { b -> BitmapFactory.decodeByteArray(b, 0, b.size) } }.getOrNull() } }
+                if (logo != null) Image(logo.asImageBitmap(), null, Modifier.size(64.dp))
+                SecondaryButton(stringResource(R.string.choose_logo), { pick.launch("image/*") }, Modifier.weight(1f))
+            }
+            Field(name, { name = it }, stringResource(R.string.business_name))
+            Field(phone, { phone = it }, stringResource(R.string.phone), keyboard = KeyboardType.Phone)
+            Field(address, { address = it }, stringResource(R.string.address), singleLine = false, minLines = 2)
         }
-        Field(name, { name = it }, stringResource(R.string.business_name))
-        Field(phone, { phone = it }, stringResource(R.string.phone), keyboard = KeyboardType.Phone)
-        Field(address, { address = it }, stringResource(R.string.address), singleLine = false, minLines = 2)
-        DropdownField(stringResource(R.string.currency), Currencies.supported.map { it.code }, currency, { currencyLabel(it) }, { currency = it })
-        InfoBanner(stringResource(R.string.currency_note))
-        DropdownField(stringResource(R.string.date_format), listOf("dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd", "dd MMM yyyy"), dateFormat, { it }, { dateFormat = it })
-        Field(cc, { cc = it.filter { ch -> ch.isDigit() } }, stringResource(R.string.country_code), keyboard = KeyboardType.Number, suffix = "+")
-        DropdownField(stringResource(R.string.allocation_rule), AllocationRule.entries.toList(), rule, { stringResource(if (it == AllocationRule.OLDEST_FIRST) R.string.alloc_auto_oldest else R.string.alloc_auto_latest) }, { rule = it })
-        DropdownField(stringResource(R.string.default_frequency), Frequency.entries.filter { it != Frequency.CUSTOM }, freq, { frequencyLabel(it) }, { freq = it })
-        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.Checkbox(round, { round = it }); Text(stringResource(R.string.round_whole_units), Modifier.weight(1f))
+        SettingsCard(stringResource(R.string.set_sec_regional), subtitle = stringResource(R.string.set_sec_regional_d)) {
+            DropdownField(stringResource(R.string.currency), Currencies.supported.map { it.code }, currency, { currencyLabel(it) }, { currency = it })
+            InfoBanner(stringResource(R.string.currency_note))
+            DropdownField(stringResource(R.string.date_format), listOf("dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd", "dd MMM yyyy"), dateFormat, { it }, { dateFormat = it })
+            Field(cc, { cc = it.filter { ch -> ch.isDigit() } }, stringResource(R.string.country_code), keyboard = KeyboardType.Number, suffix = "+")
         }
-        Field(footer, { footer = it }, stringResource(R.string.receipt_footer), singleLine = false, minLines = 2)
-        SectionTitle(stringResource(R.string.contract_terms))
-        InfoBanner(stringResource(R.string.terms_legal_notice), Brand.Orange, Brand.OrangeSoft)
-        Field(terms.ifBlank { defaultTerms }.let { if (terms.isBlank()) "" else it }, { terms = it }, stringResource(R.string.contract_terms), singleLine = false, minLines = 6)
-        if (terms.isBlank()) Text(stringResource(R.string.terms_using_default), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+        SettingsCard(stringResource(R.string.set_sec_collect), subtitle = stringResource(R.string.set_sec_collect_d)) {
+            DropdownField(stringResource(R.string.allocation_rule), AllocationRule.entries.toList(), rule, { stringResource(if (it == AllocationRule.OLDEST_FIRST) R.string.alloc_auto_oldest else R.string.alloc_auto_latest) }, { rule = it })
+            DropdownField(stringResource(R.string.default_frequency), Frequency.entries.filter { it != Frequency.CUSTOM }, freq, { frequencyLabel(it) }, { freq = it })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(round, { round = it }); Text(stringResource(R.string.round_whole_units), Modifier.weight(1f))
+            }
+        }
+        SettingsCard(stringResource(R.string.set_sec_receipt), subtitle = stringResource(R.string.set_sec_receipt_d)) {
+            Field(footer, { footer = it }, stringResource(R.string.receipt_footer), singleLine = false, minLines = 2)
+        }
+        SettingsCard(stringResource(R.string.contract_terms)) {
+            InfoBanner(stringResource(R.string.terms_legal_notice), Brand.Orange, Brand.OrangeSoft)
+            Field(terms.ifBlank { defaultTerms }.let { if (terms.isBlank()) "" else it }, { terms = it }, stringResource(R.string.contract_terms), singleLine = false, minLines = 6)
+            if (terms.isBlank()) Text(stringResource(R.string.terms_using_default), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+        }
         PrimaryButton(stringResource(R.string.save), {
             scope.launch {
                 val put = c.settings::put
@@ -210,6 +240,7 @@ private fun LanguageSection() {
     val current = AppLanguage.current()
     val names = mapOf("ar" to "العربية", "fr" to "Français", "en" to "English")
     ContentColumn {
+      SettingsCard(stringResource(R.string.language), subtitle = stringResource(R.string.set_d_language)) {
         AppLanguage.supported.forEach { code ->
             SMCard(Modifier.fillMaxWidth(), onClick = { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(code)) }) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -218,6 +249,7 @@ private fun LanguageSection() {
                 }
             }
         }
+      }
     }
 }
 
@@ -237,10 +269,12 @@ private fun TemplatesSection() {
                 ReminderType.UPCOMING -> R.string.tpl_upcoming; ReminderType.DUE_TODAY -> R.string.tpl_due_today; ReminderType.OVERDUE -> R.string.tpl_overdue
                 ReminderType.PAYMENT_CONFIRMATION -> R.string.tpl_payment_confirmation; ReminderType.PROMISE_FOLLOWUP -> R.string.tpl_promise
             }
-            Field(text, { text = it }, stringResource(label), singleLine = false, minLines = 3)
-            Row {
-                TextButton(onClick = { scope.launch { c.settings.put(SettingKeys.template(t, lang), text); snack.showSnackbar(saved) } }) { Text(stringResource(R.string.save)) }
-                TextButton(onClick = { text = ReminderTemplates.default(lang, t); scope.launch { c.settings.put(SettingKeys.template(t, lang), text) } }) { Text(stringResource(R.string.reset_default)) }
+            SettingsCard(stringResource(label)) {
+                Field(text, { text = it }, stringResource(label), singleLine = false, minLines = 3)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton(stringResource(R.string.reset_default), { text = ReminderTemplates.default(lang, t); scope.launch { c.settings.put(SettingKeys.template(t, lang), text) } }, Modifier.weight(1f))
+                    PrimaryButton(stringResource(R.string.save), { scope.launch { c.settings.put(SettingKeys.template(t, lang), text); snack.showSnackbar(saved) } }, Modifier.weight(1f))
+                }
             }
         }
     }
@@ -249,13 +283,11 @@ private fun TemplatesSection() {
 @Composable
 private fun AboutSection() {
     ContentColumn {
-        SMCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.version_x, BuildConfig.VERSION_NAME))
-                Text(stringResource(R.string.about_offline))
-                Text(stringResource(R.string.about_backup_notice), color = Brand.Orange)
-            }
+        SettingsCard(stringResource(R.string.app_name), subtitle = stringResource(R.string.version_x, BuildConfig.VERSION_NAME)) {
+            Text(stringResource(R.string.about_offline))
+        }
+        SettingsCard(stringResource(R.string.backup_restore)) {
+            Text(stringResource(R.string.about_backup_notice), color = Brand.Orange)
         }
     }
 }

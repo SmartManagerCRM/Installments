@@ -39,6 +39,7 @@ import com.smartmanager.installments.ui.components.LocalFmt
 import com.smartmanager.installments.ui.components.PrimaryButton
 import com.smartmanager.installments.ui.components.SecondaryButton
 import com.smartmanager.installments.ui.components.SectionTitle
+import com.smartmanager.installments.ui.components.SettingsCard
 import com.smartmanager.installments.ui.theme.Brand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -151,7 +152,7 @@ fun BackupSection() {
         InfoBanner(stringResource(R.string.backup_explain), Brand.Navy, Brand.BlueSoft)
         message?.let { (ok, text) -> if (ok) InfoBanner("✓ $text", Brand.Green, Brand.GreenSoft) else ErrorBanner(text) }
 
-        SectionTitle(stringResource(R.string.backup_status))
+        SettingsCard(stringResource(R.string.backup_status)) {
         if (last != null) InfoBanner(stringResource(R.string.backup_last_ok, fmt.dateTime(last.atMs)), Brand.Green, Brand.GreenSoft)
         else InfoBanner(stringResource(R.string.backup_never), Brand.Orange, Brand.OrangeSoft)
         if (lastFail != null && (last == null || lastFail.atMs > last.atMs)) ErrorBanner(stringResource(R.string.backup_last_failed, fmt.dateTime(lastFail.atMs), lastFail.error))
@@ -166,19 +167,22 @@ fun BackupSection() {
                 tick++
             }
         }, enabled = !busy, orange = true)
+        }
 
-        SectionTitle(stringResource(R.string.backup_recovery_key))
+        SettingsCard(stringResource(R.string.backup_recovery_key)) {
         InfoBanner(stringResource(R.string.backup_key_explain), Brand.Orange, Brand.OrangeSoft)
         SecondaryButton(stringResource(R.string.backup_show_key), { showKey = true })
+        }
 
-        SectionTitle(stringResource(R.string.backup_auto_local))
+        SettingsCard(stringResource(R.string.backup_auto_local)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Switch(checked = autoLocal, onCheckedChange = { autoLocal = it; m.autoLocalEnabled = it })
             Text(stringResource(R.string.backup_auto_local_desc))
         }
         Text(stringResource(R.string.backup_local_count, localFiles.size), color = Brand.Navy)
+        }
 
-        SectionTitle(stringResource(R.string.backup_cloud_folder))
+        SettingsCard(stringResource(R.string.backup_cloud_folder)) {
         InfoBanner(stringResource(R.string.backup_cloud_explain), Brand.Navy, Brand.BlueSoft)
         Text(if (m.cloudFileEnabled) stringResource(R.string.backup_cloud_on) else stringResource(R.string.backup_cloud_off))
         PrimaryButton(stringResource(R.string.backup_choose_cloud_file), { showCloudHelp = true }, enabled = !busy)
@@ -190,17 +194,20 @@ fun BackupSection() {
                 busy = false
             }
         }, enabled = !busy)
+        }
 
-        SectionTitle(stringResource(R.string.backup_folder_title))
+        SettingsCard(stringResource(R.string.backup_folder_title)) {
         InfoBanner(stringResource(R.string.backup_folder_explain), Brand.Navy, Brand.BlueSoft)
         Text(if (m.folderEnabled) stringResource(R.string.backup_folder_on, folderFiles.size) else stringResource(R.string.backup_folder_off))
         SecondaryButton(stringResource(R.string.backup_choose_folder), { pickFolder.launch(null) }, enabled = !busy)
         if (m.folderEnabled) TextButton(onClick = { m.setFolder(null); tick++ }) { Text(stringResource(R.string.backup_folder_disconnect), color = Brand.Red) }
+        }
 
-        SectionTitle(stringResource(R.string.backup_export_copy))
+        SettingsCard(stringResource(R.string.backup_export_copy)) {
         SecondaryButton(stringResource(R.string.create_backup), { export.launch("smartmanager-backup-${LocalDate.now()}.smib") }, enabled = !busy)
+        }
 
-        SectionTitle(stringResource(R.string.restore_backup))
+        SettingsCard(stringResource(R.string.restore_backup)) {
         (localFiles.take(5).map { it to true } + folderFiles.take(5).map { it to false }).forEach { (f, isLocal) ->
             SecondaryButton("${if (isLocal) "📱" else "☁"} ${f.name}", {
                 scope.launch {
@@ -220,14 +227,16 @@ fun BackupSection() {
             }
         }, enabled = !busy)
         PrimaryButton(stringResource(R.string.choose_backup_file), { open.launch(arrayOf("*/*")) }, enabled = !busy)
+        }
 
-        SectionTitle(stringResource(R.string.backup_history))
+        SettingsCard(stringResource(R.string.backup_history)) {
         if (history.isEmpty()) Text(stringResource(R.string.backup_history_empty))
         history.take(15).forEach { r ->
             Text(
                 "${if (r.ok && r.verified) "✓" else "✗"} ${fmt.dateTime(r.atMs)} · ${r.trigger} · ${r.destination}" + if (r.ok) " · ${r.sizeBytes / 1024} KB" else " · ${r.error}",
                 color = if (r.ok) Brand.Navy else Brand.Red,
             )
+        }
         }
     }
 
