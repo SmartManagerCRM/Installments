@@ -491,6 +491,9 @@
     <string name="acc_msg_pay_unavailable">Les paiements ne sont pas encore disponibles.</string>
     <string name="acc_msg_mail_unavailable">Les e-mails de connexion ne sont pas encore disponibles.</string>
     <string name="acc_msg_error">Une erreur est survenue. Réessayez.</string>
+    <string name="acc_msg_refreshed">Statut de la licence mis à jour.</string>
+    <string name="acc_refresh_status">Actualiser le statut de la licence</string>
+    <string name="acc_license_signin_note">Une licence a été activée pour votre e-mail ? Connectez-vous ci-dessous avec la même adresse e-mail pour la débloquer sur cet appareil.</string>
     <string name="backup_cloud_explain">Touchez le bouton, choisissez Google Drive, Dropbox, OneDrive ou une autre application de stockage, choisissez un emplacement et enregistrez. Ensuite chaque sauvegarde est écrite automatiquement dans ce fichier. Vous pouvez aussi utiliser « Envoyer une copie » à tout moment.</string>
     <string name="backup_cloud_on">Fichier cloud connecté. Chaque sauvegarde le remplace par la copie la plus récente.</string>
     <string name="backup_cloud_off">Aucun fichier cloud connecté.</string>

@@ -491,6 +491,9 @@
     <string name="acc_msg_pay_unavailable">المدفوعات غير متاحة بعد.</string>
     <string name="acc_msg_mail_unavailable">رسائل الدخول غير متاحة بعد.</string>
     <string name="acc_msg_error">حدث خطأ. حاول مرة أخرى.</string>
+    <string name="acc_msg_refreshed">تم تحديث حالة الترخيص.</string>
+    <string name="acc_refresh_status">تحديث حالة الترخيص</string>
+    <string name="acc_license_signin_note">هل تم تفعيل ترخيص لبريدك الإلكتروني؟ سجّل الدخول أدناه بنفس عنوان البريد لفتحه على هذا الجهاز.</string>
     <string name="backup_cloud_explain">اضغط الزر ثم اختر Google Drive أو Dropbox أو OneDrive أو أي تطبيق تخزين من القائمة، واختر مكانًا واحفظ. بعدها تُكتب كل نسخة احتياطية تلقائيًا في هذا الملف. ويمكنك أيضًا استخدام «إرسال نسخة» في أي وقت.</string>
     <string name="backup_cloud_on">الملف السحابي متصل. كل نسخة احتياطية تستبدله بأحدث نسخة.</string>
     <string name="backup_cloud_off">لا يوجد ملف سحابي متصل بعد.</string>
