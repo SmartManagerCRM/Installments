@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
 
-enum class AccessMessage { CODE_SENT, SIGNED_IN, SIGNED_OUT, CODE_INVALID, BAD_EMAIL, TOO_SOON, NETWORK, PAYMENT_CONFIRMED, PAYMENT_PENDING, PAYMENT_FAILED, RESTORED, NOT_SIGNED_IN, PAYMENTS_UNAVAILABLE, EMAIL_UNAVAILABLE, ERROR }
+enum class AccessMessage { CODE_SENT, SIGNED_IN, SIGNED_OUT, CODE_INVALID, BAD_EMAIL, TOO_SOON, NETWORK, PAYMENT_CONFIRMED, PAYMENT_PENDING, PAYMENT_FAILED, RESTORED, NOT_SIGNED_IN, PAYMENTS_UNAVAILABLE, EMAIL_UNAVAILABLE, ERROR, STATUS_REFRESHED }
 
 data class AccessUi(
     val ready: Boolean = false,
@@ -115,16 +115,30 @@ class AccessRuntime(
     private fun accept(e: AccessEntitlement, raw: String) { secrets.put(K_ENT, raw); recompute() }
 
     /** Registers (first call starts the server-side trial) or refreshes the signed entitlement. Safe offline: failures change nothing. */
-    suspend fun sync(force: Boolean = false) {
-        if (!api.configured) return
+    suspend fun sync(force: Boolean = false): Boolean {
+        if (!api.configured) return false
         val now = clock.nowMillis()
-        if (!force && now - lastSync < 15 * 60_000) return
+        if (!force && now - lastSync < 15 * 60_000) return true
         lastSync = now
+        var reached = false
         when (val r = api.register(installationId, deviceKey, appVersion)) {
-            is AccessResult.Ok -> accept(r.value.first, r.value.second)
+            is AccessResult.Ok -> { accept(r.value.first, r.value.second); reached = true }
             is AccessResult.Err -> {}
         }
         if (_state.value.plans.isEmpty()) (api.plans() as? AccessResult.Ok)?.let { _state.value = _state.value.copy(plans = it.value) }
+        return reached
+    }
+
+    /**
+     * Pulls the latest signed entitlement right now. Used when the License / Account screen opens and by its "Refresh" button, so a license that
+     * SmartManager activated for the signed-in e-mail (manual activation, payment on the website) shows up without waiting for the next app start.
+     * [showResult] reports the outcome (updated / no connection); the silent form is for the automatic refresh on screen open.
+     */
+    fun refreshStatus(showResult: Boolean) = scope.launch {
+        busy(true)
+        val reached = try { sync(force = true) } catch (e: Exception) { false }
+        busy(false)
+        if (showResult) say(if (reached) AccessMessage.STATUS_REFRESHED else AccessMessage.NETWORK)
     }
 
     fun onResume() {
