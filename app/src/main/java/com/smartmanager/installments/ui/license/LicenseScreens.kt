@@ -156,7 +156,11 @@ fun LicenseScreen() {
         val p = lic.payload
         SMCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(statusMessage(lic.status), style = MaterialTheme.typography.titleMedium, color = if (lic.status == LicenseStatus.VALID) Brand.Green else if (planGranted) Brand.Muted else Brand.Red)
+                // With an active account plan the offline-license "Not activated" text would contradict it: say Activated instead.
+                if (lic.status != LicenseStatus.VALID && planGranted) {
+                    Text(stringResource(R.string.lic_via_account_title), style = MaterialTheme.typography.titleMedium, color = Brand.Green)
+                    Text(stringResource(R.string.lic_via_account_text), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+                } else Text(statusMessage(lic.status), style = MaterialTheme.typography.titleMedium, color = if (lic.status == LicenseStatus.VALID) Brand.Green else Brand.Red)
                 if (p != null && lic.status != LicenseStatus.WRONG_DEVICE) {
                     KeyValueRow(stringResource(R.string.customer), p.customerName)
                     KeyValueRow(stringResource(R.string.license_id), p.licenseId + if (p.revision > 1) " (r${p.revision})" else "")
