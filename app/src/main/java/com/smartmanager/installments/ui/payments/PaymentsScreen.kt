@@ -86,7 +86,7 @@ class PaymentsVm(c: AppContainer) : ViewModel() {
     val query = MutableStateFlow("")
     val historyQuery = MutableStateFlow("")
 
-    val installments: Flow<PagingData<InstallmentRow>> = combine(filter, sort, query, c.ticker.today, c.settings.settings.map { it.currency }.distinctUntilChanged()) { f, s, q, today, cur ->
+    val installments: Flow<PagingData<InstallmentRow>> = combine(filter, sort, query, c.ticker.today, c.settings.settings.map { it.ledgerCurrency }.distinctUntilChanged()) { f, s, q, today, cur ->
         arrayOf<Any>(f, s, q.trim(), today, cur)
     }.flatMapLatest { a ->
         val f = a[0] as InstFilter; val s = a[1] as InstSort; val today = a[3] as LocalDate
@@ -158,7 +158,7 @@ fun PaymentsScreen(onRecordPayment: (String?) -> Unit, onOpenPayment: (String) -
                                                 if (days > 0) Text(stringResource(R.string.days_overdue, days.toInt()), style = MaterialTheme.typography.bodySmall, color = Brand.Red)
                                             }
                                             Column(horizontalAlignment = Alignment.End) {
-                                                Text(fmt.money(if (filter == InstFilter.PAID) r.b.amountMinor else r.b.outstandingMinor, r.b.currency), fontWeight = FontWeight.Bold)
+                                                Text(fmt.shown(if (filter == InstFilter.PAID) r.b.amountMinor else r.b.outstandingMinor, r.b.currency), fontWeight = FontWeight.Bold)
                                                 StatusBadge(st)
                                             }
                                         }
@@ -181,7 +181,7 @@ fun PaymentsScreen(onRecordPayment: (String?) -> Unit, onOpenPayment: (String) -
                                                 Text(fmt.dateTime(r.p.paidAt) + " · " + methodLabel(r.p.method), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                                             }
                                             Column(horizontalAlignment = Alignment.End) {
-                                                Text(fmt.money(r.p.amountMinor, r.p.currency), fontWeight = FontWeight.Bold, color = if (r.p.status == Status.REVERSED) Brand.Muted else Brand.Green)
+                                                Text(fmt.shown(r.p.amountMinor, r.p.currency), fontWeight = FontWeight.Bold, color = if (r.p.status == Status.REVERSED) Brand.Muted else Brand.Green)
                                                 if (r.p.status == Status.REVERSED) Text(stringResource(R.string.reversed), color = Brand.Red, style = MaterialTheme.typography.labelSmall)
                                             }
                                         }

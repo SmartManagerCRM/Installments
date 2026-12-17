@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smartmanager.installments.BuildConfig
 import com.smartmanager.installments.R
 import com.smartmanager.installments.core.money.Currencies
@@ -64,6 +65,7 @@ import com.smartmanager.installments.ui.components.DropdownField
 import com.smartmanager.installments.ui.components.Field
 import com.smartmanager.installments.ui.components.InfoBanner
 import com.smartmanager.installments.ui.components.LocalContainer
+import com.smartmanager.installments.ui.components.LocalFmt
 import com.smartmanager.installments.ui.components.LocalSettings
 import com.smartmanager.installments.ui.components.LocalSnack
 import com.smartmanager.installments.ui.components.PrimaryButton
@@ -241,7 +243,12 @@ private fun BusinessSection() {
         }
         SettingsCard(stringResource(R.string.set_sec_regional), subtitle = stringResource(R.string.set_sec_regional_d)) {
             DropdownField(stringResource(R.string.currency), Currencies.supported.map { it.code }, currency, { currencyLabel(it) }, { currency = it })
-            InfoBanner(stringResource(R.string.currency_note))
+            InfoBanner(stringResource(R.string.currency_note, s.ledgerCurrency))
+            val rates by com.smartmanager.installments.data.fx.RatesStore.get(ctx).rates.collectAsStateWithLifecycle()
+            Text(
+                if (rates.live) stringResource(R.string.fx_rates_live, LocalFmt.current.dateTime(rates.updatedAtMs)) else stringResource(R.string.fx_rates_approx),
+                style = MaterialTheme.typography.bodySmall, color = Brand.Muted,
+            )
             DropdownField(stringResource(R.string.date_format), listOf("dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd", "dd MMM yyyy"), dateFormat, { it }, { dateFormat = it })
             Field(cc, { cc = it.filter { ch -> ch.isDigit() } }, stringResource(R.string.country_code), keyboard = KeyboardType.Number, suffix = "+")
         }
@@ -264,6 +271,10 @@ private fun BusinessSection() {
             scope.launch {
                 val put = c.settings::put
                 put(SettingKeys.BUSINESS_NAME, name.trim()); put(SettingKeys.BUSINESS_PHONE, phone.trim()); put(SettingKeys.BUSINESS_ADDRESS, address.trim())
+                // Records stay in the currency they were made in; the choice here only changes how amounts are SHOWN (converted automatically).
+                // Until the business has any records, the record currency simply follows the choice.
+                val hasRecords = c.db.bulk().let { it.contracts().isNotEmpty() || it.products().isNotEmpty() }
+                put(SettingKeys.LEDGER_CURRENCY, if (hasRecords) s.ledgerCurrency else currency)
                 put(SettingKeys.CURRENCY, currency); put(SettingKeys.DATE_FORMAT, dateFormat); put(SettingKeys.RECEIPT_FOOTER, footer)
                 put(SettingKeys.ALLOCATION_RULE, rule.name); put(SettingKeys.DEFAULT_FREQUENCY, freq.name); put(SettingKeys.COUNTRY_CODE, cc)
                 put(SettingKeys.CONTRACT_TERMS, terms); put(SettingKeys.ROUND_WHOLE, if (round) "1" else "0")

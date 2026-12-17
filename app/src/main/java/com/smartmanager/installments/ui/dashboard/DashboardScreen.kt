@@ -106,7 +106,7 @@ data class DashState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardVm(c: AppContainer) : ViewModel() {
     // Every figure is a live query on the real records; nothing here is cached or hardcoded.
-    val state: StateFlow<DashState?> = combine(c.ticker.today, c.settings.settings.map { it.currency }.distinctUntilChanged()) { t, cur -> t to cur }
+    val state: StateFlow<DashState?> = combine(c.ticker.today, c.settings.settings.map { it.ledgerCurrency }.distinctUntilChanged()) { t, cur -> t to cur }
         .flatMapLatest { (today, cur) ->
             val d = c.db.dashboard()
             val e = today.toEpochDay()
@@ -171,7 +171,7 @@ fun DashboardScreen(
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(R.string.total_outstanding), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleSmall)
                         Spacer(Modifier.height(4.dp))
-                        Text(fmt.money(st.outstanding, st.currency), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(fmt.shown(st.outstanding, st.currency), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         Text(stringResource(R.string.across_contracts, st.activeContracts), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodyMedium)
                     }
                     Image(painterResource(R.drawable.ic_coins), null, Modifier.size(72.dp))
@@ -185,8 +185,8 @@ fun DashboardScreen(
             // Summary cards: overdue and due-today first (what needs attention), then contracts and customers. 2x2 on phones, 4 across on tablets.
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val cards = listOf<@Composable (Modifier) -> Unit>(
-                    { m -> SummaryCard(m, stringResource(R.string.overdue), fmt.money(st.overdue.amountMinor, st.currency), stringResource(R.string.n_customers, st.overdue.count), Brand.Red, Brand.RedSoft, Icons.Filled.Error, onOverdueList, valueColor = Brand.Red) },
-                    { m -> SummaryCard(m, stringResource(R.string.due_today), fmt.money(st.dueToday.amountMinor, st.currency), stringResource(R.string.n_customers, st.dueToday.count), Brand.Green, Brand.GreenSoft, Icons.Filled.CalendarMonth, onDueTodayList) },
+                    { m -> SummaryCard(m, stringResource(R.string.overdue), fmt.shown(st.overdue.amountMinor, st.currency), stringResource(R.string.n_customers, st.overdue.count), Brand.Red, Brand.RedSoft, Icons.Filled.Error, onOverdueList, valueColor = Brand.Red) },
+                    { m -> SummaryCard(m, stringResource(R.string.due_today), fmt.shown(st.dueToday.amountMinor, st.currency), stringResource(R.string.n_customers, st.dueToday.count), Brand.Green, Brand.GreenSoft, Icons.Filled.CalendarMonth, onDueTodayList) },
                     { m -> SummaryCard(m, stringResource(R.string.active_contracts), st.activeContracts.toString(), stringResource(R.string.installment_plans), Brand.Purple, Brand.PurpleSoft, Icons.Filled.Description, onContractsList) },
                     { m -> SummaryCard(m, stringResource(R.string.total_customers), st.customers.toString(), stringResource(R.string.registered), Brand.Blue, Brand.BlueSoft, Icons.Filled.People, onCustomersList) },
                 )
@@ -216,7 +216,7 @@ fun DashboardScreen(
                             Avatar()
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                 Text(r.customerName, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                                Text(fmt.money(r.overdueMinor, st.currency), color = Brand.Red, fontWeight = FontWeight.Bold)
+                                Text(fmt.shown(r.overdueMinor, st.currency), color = Brand.Red, fontWeight = FontWeight.Bold)
                             }
                             Text(stringResource(R.string.days_overdue, days.toInt()), color = Brand.Red, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.size(12.dp))
@@ -276,7 +276,7 @@ private fun UpcomingRow(r: InstallmentRow, today: LocalDate, onClick: () -> Unit
             Text("${fmt.date(r.b.dueDate)} \u00B7 ${r.b.contractNumber}", style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(fmt.money(r.b.outstandingMinor, r.b.currency), fontWeight = FontWeight.Bold)
+            Text(fmt.shown(r.b.outstandingMinor, r.b.currency), fontWeight = FontWeight.Bold)
             StatusBadge(status)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Brand.Muted)

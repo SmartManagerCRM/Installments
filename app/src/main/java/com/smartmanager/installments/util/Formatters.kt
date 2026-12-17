@@ -13,7 +13,14 @@ import java.util.Locale
  * the grouping/decimal separators follow the language (French: "2 400,000"). Money strings are wrapped in Unicode
  * directional isolates so "2,400.000 TND" never gets reordered inside right-to-left text.
  */
-class Formatters(val language: String, val dateFormat: String, val defaultCurrency: String) {
+class Formatters(
+    val language: String, val dateFormat: String,
+    /** Currency records are kept in; used when a call does not name one. */
+    val defaultCurrency: String,
+    /** Currency chosen in Settings for viewing; [shown] converts to it. */
+    val displayCurrency: String = defaultCurrency,
+    val rates: com.smartmanager.installments.core.money.ExchangeRates? = null,
+) {
     private val locale: Locale = Locale.forLanguageTag(language)
     private val safePattern: String = runCatching { DateTimeFormatter.ofPattern(dateFormat, locale); dateFormat }.getOrDefault("dd/MM/yyyy")
     private val dateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern(safePattern, locale)
@@ -46,6 +53,19 @@ class Formatters(val language: String, val dateFormat: String, val defaultCurren
     fun money(minor: Long, currency: String = defaultCurrency): String {
         val open = if (language.startsWith("ar")) '\u2067' else '\u2066'
         return "$open${amount(minor, currency)}\u00A0${symbol(currency)}\u2069"
+    }
+
+    /** [minor] of [currency] in minor units of the display currency, or null when no rate is known. */
+    fun convertToDisplay(minor: Long, currency: String = defaultCurrency): Long? =
+        if (currency.equals(displayCurrency, true)) minor else rates?.convert(minor, currency, displayCurrency)
+
+    /**
+     * For SCREENS and management reports: the amount in the display currency chosen in Settings (converted at the latest rate).
+     * Receipts, contracts, reminders and entry forms use [money] instead, so they always show what the customer actually owes in the contract's own currency.
+     */
+    fun shown(minor: Long, currency: String = defaultCurrency): String {
+        val v = convertToDisplay(minor, currency) ?: return money(minor, currency)
+        return money(v, displayCurrency)
     }
 
     /** Editable text: no grouping, '.' decimal. */

@@ -310,7 +310,7 @@
     <string name="business_name">Business name</string>
     <string name="choose_logo">Choose logo</string>
     <string name="currency">Currency</string>
-    <string name="currency_note">No automatic currency conversion is ever performed. Changing the currency only affects NEW contracts.</string>
+    <string name="currency_note" formatted="true">Amounts are shown in this currency, converted automatically at the latest exchange rate. Contracts, payments and receipts stay in the currency they were recorded in (%1$s), so what customers owe never changes.</string>
     <string name="date_format">Date format</string>
     <string name="country_code">Country dialing code (WhatsApp)</string>
     <string name="allocation_rule">Default payment allocation</string>
@@ -590,4 +590,6 @@
     <string name="demo_no_send">Demo: no message was sent. Real reminders need your own business account.</string>
     <string name="demo_account_note">Account, license and subscription belong to your real business</string>
     <string name="set_d_explore_demo">Try the fictional demo shop</string>
+    <string name="fx_rates_live" formatted="true">Exchange rates updated %1$s</string>
+    <string name="fx_rates_approx">Approximate rates for now: they update automatically when the phone is online.</string>
 </resources>

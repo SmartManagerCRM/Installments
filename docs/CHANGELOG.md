@@ -1,5 +1,7 @@
 # Changelog (every entry is delivered to customers as an in-app update)
 
+- Currency: changing the currency in Settings now converts every amount shown in the app automatically (latest exchange rate, with offline fallback). Contracts, payments and receipts keep the currency they were recorded in.
+- Welcome screen has a language bar (Arabic, French, English).
 - New first screen: Explore a fully populated demo shop (no account, works offline, AI assistant included) or sign in / create your account. The demo is kept completely separate from your real business and can be reset or exited at any time.
 - Settings pages redesigned: the menu is grouped with short descriptions, and every page is split into clear section cards (business details, currency, collection defaults, receipts, backup, account, updates).
 - Account page: the Plan card now also holds the Refresh status button and sign-in hint.

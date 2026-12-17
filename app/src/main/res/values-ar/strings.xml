@@ -310,7 +310,7 @@
     <string name="business_name">اسم المتجر</string>
     <string name="choose_logo">اختيار الشعار</string>
     <string name="currency">العملة</string>
-    <string name="currency_note">لا يتم أي تحويل تلقائي للعملات. تغيير العملة يؤثر على العقود الجديدة فقط.</string>
+    <string name="currency_note" formatted="true">تُعرض المبالغ بهذه العملة بعد تحويلها تلقائيًا بآخر سعر صرف. تبقى العقود والدفعات والإيصالات بالعملة التي سُجّلت بها (%1$s)، فلا يتغيّر أبدًا ما يدين به الزبائن.</string>
     <string name="date_format">تنسيق التاريخ</string>
     <string name="country_code">رمز الدولة (واتساب)</string>
     <string name="allocation_rule">توزيع الدفعات الافتراضي</string>
@@ -590,4 +590,6 @@
     <string name="demo_no_send">نسخة تجريبية: لم تُرسل أي رسالة. التذكيرات الحقيقية تتطلب حساب نشاطك.</string>
     <string name="demo_account_note">الحساب والترخيص والاشتراك تخص نشاطك الحقيقي</string>
     <string name="set_d_explore_demo">جرّب المتجر التجريبي الوهمي</string>
+    <string name="fx_rates_live" formatted="true">تم تحديث أسعار الصرف في %1$s</string>
+    <string name="fx_rates_approx">أسعار تقريبية حاليًا: تتحدّث تلقائيًا عندما يكون الهاتف متصلًا بالإنترنت.</string>
 </resources>

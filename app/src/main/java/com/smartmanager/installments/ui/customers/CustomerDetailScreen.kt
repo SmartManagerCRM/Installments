@@ -139,8 +139,8 @@ fun CustomerDetailScreen(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SMCard(Modifier.weight(1f)) { Column(Modifier.padding(14.dp)) { Text(stringResource(R.string.outstanding_balance), color = Brand.Muted, style = MaterialTheme.typography.bodySmall); Text(fmt.money(outstanding, cur), style = MaterialTheme.typography.titleLarge, color = Brand.Navy) } }
-                SMCard(Modifier.weight(1f)) { Column(Modifier.padding(14.dp)) { Text(stringResource(R.string.overdue_balance), color = Brand.Muted, style = MaterialTheme.typography.bodySmall); Text(fmt.money(overdue, cur), style = MaterialTheme.typography.titleLarge, color = if (overdue > 0) Brand.Red else Brand.Green) } }
+                SMCard(Modifier.weight(1f)) { Column(Modifier.padding(14.dp)) { Text(stringResource(R.string.outstanding_balance), color = Brand.Muted, style = MaterialTheme.typography.bodySmall); Text(fmt.shown(outstanding, cur), style = MaterialTheme.typography.titleLarge, color = Brand.Navy) } }
+                SMCard(Modifier.weight(1f)) { Column(Modifier.padding(14.dp)) { Text(stringResource(R.string.overdue_balance), color = Brand.Muted, style = MaterialTheme.typography.bodySmall); Text(fmt.shown(overdue, cur), style = MaterialTheme.typography.titleLarge, color = if (overdue > 0) Brand.Red else Brand.Green) } }
             }
             // Actions
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -171,7 +171,7 @@ fun CustomerDetailScreen(
                             Text(fmt.date(c.contractDate), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                         }
                         Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                            Text(fmt.money(c.outstandingMinor, c.currency), fontWeight = FontWeight.Bold)
+                            Text(fmt.shown(c.outstandingMinor, c.currency), fontWeight = FontWeight.Bold)
                             ContractStatusChip(c.status)
                         }
                     }
@@ -188,7 +188,7 @@ fun CustomerDetailScreen(
                                 Text(r.b.contractNumber + " · #" + r.b.sequence, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                             }
                             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                                Text(fmt.money(r.b.outstandingMinor, r.b.currency), fontWeight = FontWeight.Bold)
+                                Text(fmt.shown(r.b.outstandingMinor, r.b.currency), fontWeight = FontWeight.Bold)
                                 StatusBadge(InstallmentStatusCalculator.status(LocalDate.ofEpochDay(r.b.dueDate), r.b.amountMinor, r.b.paidMinor, p.today))
                             }
                         }
@@ -206,7 +206,7 @@ fun CustomerDetailScreen(
                                 Text(r.p.receiptNumber, style = MaterialTheme.typography.titleSmall)
                                 Text(fmt.dateTime(r.p.paidAt) + " · " + r.contractNumber, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                             }
-                            Text(fmt.money(r.p.amountMinor, r.p.currency), fontWeight = FontWeight.Bold, color = if (r.p.status == Status.REVERSED) Brand.Muted else Brand.Green)
+                            Text(fmt.shown(r.p.amountMinor, r.p.currency), fontWeight = FontWeight.Bold, color = if (r.p.status == Status.REVERSED) Brand.Muted else Brand.Green)
                         }
                         if (i < minOf(p.payments.size, 10) - 1) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
@@ -250,7 +250,7 @@ fun PromiseCard(pr: PromiseEntity, readOnly: Boolean, onOutcome: (String) -> Uni
     SMCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Row {
-                Text(fmt.money(pr.amountMinor) + " · " + fmt.date(pr.promisedDate), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(fmt.shown(pr.amountMinor) + " · " + fmt.date(pr.promisedDate), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 val (res, fg, bg) = when (pr.outcome) {
                     "KEPT" -> Triple(R.string.promise_kept, Brand.Green, Brand.GreenSoft)
                     "BROKEN" -> Triple(R.string.promise_broken, Brand.Red, Brand.RedSoft)

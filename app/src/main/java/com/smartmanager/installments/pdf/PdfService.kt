@@ -45,7 +45,7 @@ class PdfService(
         val s = settings.current()
         val lang = AppLanguage.current()
         val logo = s.logoBase64?.let { runCatching { Base64.decode(it, Base64.DEFAULT).let { b -> BitmapFactory.decodeByteArray(b, 0, b.size) } }.getOrNull() }
-        return Env(AppLanguage.localized(context), s, Formatters(lang, s.dateFormat, s.currency), lang == "ar", logo)
+        return Env(AppLanguage.localized(context), s, Formatters(lang, s.dateFormat, s.ledgerCurrency), lang == "ar", logo)
     }
 
     private fun outFile(name: String, ext: String): File {

@@ -310,7 +310,7 @@
     <string name="business_name">Nom de l\'entreprise</string>
     <string name="choose_logo">Choisir le logo</string>
     <string name="currency">Devise</string>
-    <string name="currency_note">Aucune conversion de devise n\'est effectuée. Changer de devise n\'affecte que les NOUVEAUX contrats.</string>
+    <string name="currency_note" formatted="true">Les montants sont affichés dans cette devise, convertis automatiquement au dernier taux de change. Les contrats, paiements et reçus restent dans la devise d\'origine (%1$s) : ce que doivent les clients ne change jamais.</string>
     <string name="date_format">Format de date</string>
     <string name="country_code">Indicatif du pays (WhatsApp)</string>
     <string name="allocation_rule">Affectation par défaut des paiements</string>
@@ -590,4 +590,6 @@
     <string name="demo_no_send">Démo : aucun message n\'a été envoyé. Les vrais rappels nécessitent votre propre compte.</string>
     <string name="demo_account_note">Compte, licence et abonnement concernent votre vraie activité</string>
     <string name="set_d_explore_demo">Essayer la boutique de démonstration</string>
+    <string name="fx_rates_live" formatted="true">Taux de change mis à jour le %1$s</string>
+    <string name="fx_rates_approx">Taux approximatifs pour l\'instant : ils se mettent à jour automatiquement quand le téléphone est en ligne.</string>
 </resources>

@@ -123,12 +123,12 @@ fun ContractDetailScreen(
                     }
                     TextButton(onClick = { onOpenCustomer(c.customerId) }) { Text(customerName, style = MaterialTheme.typography.titleMedium) }
                     KeyValueRow(stringResource(R.string.contract_date), fmt.date(c.contractDate))
-                    KeyValueRow(stringResource(R.string.original_price), fmt.money(c.originalPriceMinor, c.currency))
-                    if (c.discountMinor > 0) KeyValueRow(stringResource(R.string.discount), "- " + fmt.money(c.discountMinor, c.currency))
-                    KeyValueRow(stringResource(R.string.down_payment), fmt.money(c.downPaymentMinor, c.currency))
-                    KeyValueRow(stringResource(R.string.financed_amount), fmt.money(c.financedMinor, c.currency), bold = true)
-                    KeyValueRow(stringResource(R.string.total_collected), fmt.money(d.collected, c.currency), Brand.Green)
-                    KeyValueRow(stringResource(R.string.outstanding_balance), fmt.money(outstanding, c.currency), if (outstanding > 0) Brand.Red else Brand.Green, bold = true)
+                    KeyValueRow(stringResource(R.string.original_price), fmt.shown(c.originalPriceMinor, c.currency))
+                    if (c.discountMinor > 0) KeyValueRow(stringResource(R.string.discount), "- " + fmt.shown(c.discountMinor, c.currency))
+                    KeyValueRow(stringResource(R.string.down_payment), fmt.shown(c.downPaymentMinor, c.currency))
+                    KeyValueRow(stringResource(R.string.financed_amount), fmt.shown(c.financedMinor, c.currency), bold = true)
+                    KeyValueRow(stringResource(R.string.total_collected), fmt.shown(d.collected, c.currency), Brand.Green)
+                    KeyValueRow(stringResource(R.string.outstanding_balance), fmt.shown(outstanding, c.currency), if (outstanding > 0) Brand.Red else Brand.Green, bold = true)
                     c.attachmentUri?.takeIf { it.isNotBlank() }?.let { att -> TextButton(onClick = { com.smartmanager.installments.ui.components.openAttachment(ctx, att) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(stringResource(R.string.signed_contract_ref) + ": " + (if (att.startsWith("content://")) stringResource(R.string.open_attachment) else att)) } }
                     if (c.rescheduleCount > 0) Text(stringResource(R.string.rescheduled_times, c.rescheduleCount), color = Brand.Orange, style = MaterialTheme.typography.bodySmall)
                 }
@@ -159,7 +159,7 @@ fun ContractDetailScreen(
             SectionTitle(stringResource(R.string.products))
             SMCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
-                    d.items.forEach { it0 -> KeyValueRow("${it0.quantity} × ${it0.description}", fmt.money(it0.quantity * it0.unitPriceMinor, c.currency)) }
+                    d.items.forEach { it0 -> KeyValueRow("${it0.quantity} × ${it0.description}", fmt.shown(it0.quantity * it0.unitPriceMinor, c.currency)) }
                 }
             }
 
@@ -179,7 +179,7 @@ fun ContractDetailScreen(
                                 if (b.paidMinor > 0) Text(stringResource(R.string.paid_of, fmt.amount(b.paidMinor, b.currency), fmt.amount(b.amountMinor, b.currency)), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text(fmt.money(b.amountMinor, b.currency), fontWeight = FontWeight.Bold, color = if (muted) Brand.Muted else Brand.Navy)
+                                Text(fmt.shown(b.amountMinor, b.currency), fontWeight = FontWeight.Bold, color = if (muted) Brand.Muted else Brand.Navy)
                                 StatusBadge(st)
                             }
                         }
@@ -197,7 +197,7 @@ fun ContractDetailScreen(
                                 TextButton(onClick = { onOpenPayment(p.id) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(p.receiptNumber, style = MaterialTheme.typography.titleSmall) }
                                 Text(fmt.dateTime(p.paidAt) + if (p.status == Status.REVERSED) " · " + stringResource(R.string.reversed) else "", style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                             }
-                            Text(fmt.money(p.amountMinor, p.currency), fontWeight = FontWeight.Bold, color = if (p.status == Status.REVERSED) Brand.Muted else Brand.Green)
+                            Text(fmt.shown(p.amountMinor, p.currency), fontWeight = FontWeight.Bold, color = if (p.status == Status.REVERSED) Brand.Muted else Brand.Green)
                         }
                         if (i < d.payments.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }

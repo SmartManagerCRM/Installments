@@ -68,7 +68,7 @@ class CustomersVm(c: AppContainer) : ViewModel() {
     /** 0 all, 1 with balance, 2 overdue, 3 no balance, 4 archived */
     val filter = MutableStateFlow(0)
 
-    val paged: Flow<PagingData<CustomerRow>> = combine(query, filter, c.ticker.today, c.settings.settings.map { it.currency }.distinctUntilChanged()) { q, f, t, cur ->
+    val paged: Flow<PagingData<CustomerRow>> = combine(query, filter, c.ticker.today, c.settings.settings.map { it.ledgerCurrency }.distinctUntilChanged()) { q, f, t, cur ->
         arrayOf<Any>(q.trim(), f, t.toEpochDay(), cur)
     }.flatMapLatest { a ->
         val f = a[1] as Int
@@ -113,8 +113,8 @@ fun CustomersScreen(wide: Boolean, onOpenCustomer: (String) -> Unit, onAdd: () -
                                         Text(r.phone, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
-                                        if (r.outstandingMinor > 0) Text(fmt.money(r.outstandingMinor), fontWeight = FontWeight.Bold, color = Brand.Navy)
-                                        if (r.overdueMinor > 0) Text(stringResource(R.string.overdue) + " " + fmt.money(r.overdueMinor), color = Brand.Red, style = MaterialTheme.typography.bodySmall)
+                                        if (r.outstandingMinor > 0) Text(fmt.shown(r.outstandingMinor), fontWeight = FontWeight.Bold, color = Brand.Navy)
+                                        if (r.overdueMinor > 0) Text(stringResource(R.string.overdue) + " " + fmt.shown(r.overdueMinor), color = Brand.Red, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }

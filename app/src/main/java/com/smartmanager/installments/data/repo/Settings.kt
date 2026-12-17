@@ -12,7 +12,10 @@ data class AppSettings(
     val businessName: String = "",
     val businessPhone: String = "",
     val businessAddress: String = "",
+    /** The currency amounts are SHOWN in (the choice in Settings). Converted from the currency the records are kept in. */
     val currency: String = "TND",
+    /** The currency contracts, payments and receipts are recorded in. Follows [currency] until the business has records; then it stays fixed so records never change. */
+    val ledgerCurrency: String = "TND",
     val dateFormat: String = "dd/MM/yyyy",
     val receiptFooter: String = "",
     val allocationRule: AllocationRule = AllocationRule.OLDEST_FIRST,
@@ -32,6 +35,7 @@ object SettingKeys {
     const val BUSINESS_PHONE = "business.phone"
     const val BUSINESS_ADDRESS = "business.address"
     const val CURRENCY = "currency"
+    const val LEDGER_CURRENCY = "ledger.currency"
     const val DATE_FORMAT = "dateFormat"
     const val RECEIPT_FOOTER = "receipt.footer"
     const val ALLOCATION_RULE = "allocation.rule"
@@ -58,6 +62,7 @@ class SettingsRepository(private val db: AppDatabase) {
             businessPhone = m[SettingKeys.BUSINESS_PHONE] ?: d.businessPhone,
             businessAddress = m[SettingKeys.BUSINESS_ADDRESS] ?: d.businessAddress,
             currency = m[SettingKeys.CURRENCY] ?: d.currency,
+            ledgerCurrency = m[SettingKeys.LEDGER_CURRENCY] ?: m[SettingKeys.CURRENCY] ?: d.ledgerCurrency,
             dateFormat = m[SettingKeys.DATE_FORMAT] ?: d.dateFormat,
             receiptFooter = m[SettingKeys.RECEIPT_FOOTER] ?: d.receiptFooter,
             allocationRule = m[SettingKeys.ALLOCATION_RULE]?.let { runCatching { AllocationRule.valueOf(it) }.getOrNull() } ?: d.allocationRule,

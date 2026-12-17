@@ -80,7 +80,7 @@ fun PaymentDetailScreen(id: String, onBack: () -> Unit, onOpenContract: (String)
                     KeyValueRow(stringResource(R.string.receipt_number), p.receiptNumber, bold = true)
                     KeyValueRow(stringResource(R.string.customer), r.customerName)
                     TextButton(onClick = { onOpenContract(p.contractId) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(stringResource(R.string.contract) + ": " + r.contractNumber) }
-                    KeyValueRow(stringResource(R.string.amount_received), fmt.money(p.amountMinor, p.currency), Brand.Green, true)
+                    KeyValueRow(stringResource(R.string.amount_received), fmt.shown(p.amountMinor, p.currency), Brand.Green, true)
                     KeyValueRow(stringResource(R.string.payment_date), fmt.dateTime(p.paidAt))
                     KeyValueRow(stringResource(R.string.payment_method), "").let { }
                     Text(methodLabel(p.method) + if (p.kind == PaymentKind.DOWN_PAYMENT) " · " + stringResource(R.string.down_payment) else if (p.kind == PaymentKind.ADJUSTMENT) " · " + stringResource(R.string.settlement_discount) else "")
@@ -93,7 +93,7 @@ fun PaymentDetailScreen(id: String, onBack: () -> Unit, onOpenContract: (String)
                 SectionTitle(stringResource(R.string.installment_allocation))
                 SMCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
-                        allocs.forEach { (a, b) -> KeyValueRow(b?.let { "#${it.sequence} · " + fmt.date(it.dueDate) } ?: "", fmt.money(a.amountMinor, p.currency)) }
+                        allocs.forEach { (a, b) -> KeyValueRow(b?.let { "#${it.sequence} · " + fmt.date(it.dueDate) } ?: "", fmt.shown(a.amountMinor, p.currency)) }
                     }
                 }
             }

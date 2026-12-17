@@ -35,7 +35,7 @@ class ReportBuilder(private val context: Context, private val db: AppDatabase, p
     private suspend fun env(): Triple<Context, Formatters, AppSettings> {
         val s = settings.current()
         val lang = AppLanguage.current()
-        return Triple(AppLanguage.localized(context), Formatters(lang, s.dateFormat, s.currency), s)
+        return Triple(AppLanguage.localized(context), Formatters(lang, s.dateFormat, s.ledgerCurrency, s.currency, com.smartmanager.installments.data.fx.RatesStore.get(context).rates.value), s)
     }
 
     private fun period(f: Formatters, from: LocalDate, to: LocalDate) = f.date(from) + " – " + f.date(to)
@@ -44,7 +44,7 @@ class ReportBuilder(private val context: Context, private val db: AppDatabase, p
 
     suspend fun build(type: ReportType, from: LocalDate, to: LocalDate, customerId: String? = null): ReportTable {
         val (ctx, f, s) = env()
-        val cur = s.currency
+        val cur = s.ledgerCurrency
         val today = clock.today()
         val zone = clock.zone()
         fun str(id: Int) = ctx.getString(id)
@@ -52,40 +52,40 @@ class ReportBuilder(private val context: Context, private val db: AppDatabase, p
             ReportType.OUTSTANDING -> {
                 val rows = db.dashboard().outstandingByCustomer(cur)
                 ReportTable(str(R.string.report_outstanding), f.date(today), listOf(str(R.string.customer), str(R.string.phone), str(R.string.contracts), str(R.string.outstanding_balance)),
-                    rows.map { listOf(it.customerName, it.phone, it.contracts.toString(), f.money(it.outstandingMinor, cur)) },
-                    listOf(str(R.string.total), "", "", f.money(rows.sumOf { it.outstandingMinor }, cur)), setOf(2, 3))
+                    rows.map { listOf(it.customerName, it.phone, it.contracts.toString(), f.shown(it.outstandingMinor, cur)) },
+                    listOf(str(R.string.total), "", "", f.shown(rows.sumOf { it.outstandingMinor }, cur)), setOf(2, 3))
             }
             ReportType.COLLECTED -> {
                 val rows = db.payments().inPeriod(millis(from, zone, false), millis(to, zone, true), cur).filter { it.p.status == Status.POSTED && it.p.kind != PaymentKind.ADJUSTMENT }
                 ReportTable(str(R.string.report_collected), period(f, from, to), listOf(str(R.string.payment_date), str(R.string.receipt_number), str(R.string.customer), str(R.string.contract), str(R.string.payment_method), str(R.string.amount)),
-                    rows.map { listOf(f.dateTime(it.p.paidAt, zone), it.p.receiptNumber, it.customerName, it.contractNumber, methodName(ctx, it.p.method), f.money(it.p.amountMinor, cur)) },
-                    listOf(str(R.string.total), "", "", "", "", f.money(rows.sumOf { it.p.amountMinor }, cur)), setOf(5))
+                    rows.map { listOf(f.dateTime(it.p.paidAt, zone), it.p.receiptNumber, it.customerName, it.contractNumber, methodName(ctx, it.p.method), f.shown(it.p.amountMinor, cur)) },
+                    listOf(str(R.string.total), "", "", "", "", f.shown(rows.sumOf { it.p.amountMinor }, cur)), setOf(5))
             }
             ReportType.OVERDUE -> {
                 val rows = db.installments().overdue(today.toEpochDay(), cur)
                 ReportTable(str(R.string.report_overdue), f.date(today), listOf(str(R.string.customer), str(R.string.phone), str(R.string.contract), str(R.string.due_date), str(R.string.days_overdue_short), str(R.string.outstanding_balance)),
-                    rows.map { listOf(it.customerName, it.phone, it.b.contractNumber + " #" + it.b.sequence, f.date(it.b.dueDate), (today.toEpochDay() - it.b.dueDate).toString(), f.money(it.b.outstandingMinor, cur)) },
-                    listOf(str(R.string.total), "", "", "", "", f.money(rows.sumOf { it.b.outstandingMinor }, cur)), setOf(4, 5))
+                    rows.map { listOf(it.customerName, it.phone, it.b.contractNumber + " #" + it.b.sequence, f.date(it.b.dueDate), (today.toEpochDay() - it.b.dueDate).toString(), f.shown(it.b.outstandingMinor, cur)) },
+                    listOf(str(R.string.total), "", "", "", "", f.shown(rows.sumOf { it.b.outstandingMinor }, cur)), setOf(4, 5))
             }
             ReportType.DUE -> {
                 val rows = db.installments().dueBetween(from.toEpochDay(), to.toEpochDay(), cur)
                 ReportTable(str(R.string.report_due), period(f, from, to), listOf(str(R.string.due_date), str(R.string.customer), str(R.string.contract), str(R.string.installment), str(R.string.outstanding_balance)),
-                    rows.map { listOf(f.date(it.b.dueDate), it.customerName, it.b.contractNumber, "#" + it.b.sequence, f.money(it.b.outstandingMinor, cur)) },
-                    listOf(str(R.string.total), "", "", "", f.money(rows.sumOf { it.b.outstandingMinor }, cur)), setOf(4))
+                    rows.map { listOf(f.date(it.b.dueDate), it.customerName, it.b.contractNumber, "#" + it.b.sequence, f.shown(it.b.outstandingMinor, cur)) },
+                    listOf(str(R.string.total), "", "", "", f.shown(rows.sumOf { it.b.outstandingMinor }, cur)), setOf(4))
             }
             ReportType.COMPLETED, ReportType.ACTIVE -> {
                 val status = if (type == ReportType.COMPLETED) Status.COMPLETED else Status.ACTIVE
                 val rows = db.contracts().byStatus(status).filter { it.currency == cur }
                 ReportTable(str(if (type == ReportType.COMPLETED) R.string.report_completed else R.string.report_active), f.date(today),
                     listOf(str(R.string.contract), str(R.string.customer), str(R.string.contract_date), str(R.string.financed_amount), str(R.string.outstanding_balance)),
-                    rows.map { listOf(it.number, it.customerName, f.date(it.contractDate), f.money(it.financedMinor, cur), f.money(it.outstandingMinor, cur)) },
-                    listOf(str(R.string.total), "", "", f.money(rows.sumOf { it.financedMinor }, cur), f.money(rows.sumOf { it.outstandingMinor }, cur)), setOf(3, 4))
+                    rows.map { listOf(it.number, it.customerName, f.date(it.contractDate), f.shown(it.financedMinor, cur), f.shown(it.outstandingMinor, cur)) },
+                    listOf(str(R.string.total), "", "", f.shown(rows.sumOf { it.financedMinor }, cur), f.shown(rows.sumOf { it.outstandingMinor }, cur)), setOf(3, 4))
             }
             ReportType.PAYMENT_HISTORY -> {
                 val rows = db.payments().inPeriod(millis(from, zone, false), millis(to, zone, true), cur)
                 ReportTable(str(R.string.report_payment_history), period(f, from, to), listOf(str(R.string.payment_date), str(R.string.receipt_number), str(R.string.customer), str(R.string.contract), str(R.string.amount), str(R.string.status)),
-                    rows.map { listOf(f.dateTime(it.p.paidAt, zone), it.p.receiptNumber, it.customerName, it.contractNumber, f.money(it.p.amountMinor, cur), str(if (it.p.status == Status.REVERSED) R.string.reversed else R.string.posted)) },
-                    listOf(str(R.string.total), "", "", "", f.money(rows.filter { it.p.status == Status.POSTED && it.p.kind != PaymentKind.ADJUSTMENT }.sumOf { it.p.amountMinor }, cur), ""), setOf(4))
+                    rows.map { listOf(f.dateTime(it.p.paidAt, zone), it.p.receiptNumber, it.customerName, it.contractNumber, f.shown(it.p.amountMinor, cur), str(if (it.p.status == Status.REVERSED) R.string.reversed else R.string.posted)) },
+                    listOf(str(R.string.total), "", "", "", f.shown(rows.filter { it.p.status == Status.POSTED && it.p.kind != PaymentKind.ADJUSTMENT }.sumOf { it.p.amountMinor }, cur), ""), setOf(4))
             }
             ReportType.STATEMENT -> statement(customerId ?: error("customer required"), ctx, f, s, today)
         }
@@ -110,7 +110,7 @@ class ReportBuilder(private val context: Context, private val db: AppDatabase, p
             if (p.status == Status.REVERSED) ev += Ev(p.reversedAt ?: p.paidAt, ctx.getString(R.string.stmt_reversal, p.receiptNumber), p.amountMinor, 0)
         }
         var bal = 0L
-        val cur = s.currency
+        val cur = s.ledgerCurrency
         val rows = ev.sortedBy { it.at }.map { e ->
             bal += e.debit - e.credit
             listOf(f.date(java.time.Instant.ofEpochMilli(e.at).atZone(zone).toLocalDate()), e.text, if (e.debit > 0) f.amount(e.debit, cur) else "", if (e.credit > 0) f.amount(e.credit, cur) else "", f.amount(bal, cur))

@@ -108,7 +108,7 @@ fun ContractsScreen(onOpen: (String) -> Unit, onNew: () -> Unit) {
                                             Text(fmt.date(r.contractDate) + (r.nextDueDate?.let { " · " + stringResource(R.string.next_due) + " " + fmt.date(it) } ?: ""), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                                         }
                                         Column(horizontalAlignment = Alignment.End) {
-                                            Text(fmt.money(r.outstandingMinor, r.currency), fontWeight = FontWeight.Bold, color = Brand.Navy)
+                                            Text(fmt.shown(r.outstandingMinor, r.currency), fontWeight = FontWeight.Bold, color = Brand.Navy)
                                             ContractStatusChip(r.status)
                                         }
                                     }

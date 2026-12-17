@@ -66,7 +66,7 @@ data class CollectionState(val groups: Map<CollectionGroup, List<CollectionEntry
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CollectionVm(val c: AppContainer) : ViewModel() {
-    val state: StateFlow<CollectionState?> = combine(c.ticker.today, c.settings.settings.map { it.currency }.distinctUntilChanged()) { t, cur -> t to cur }
+    val state: StateFlow<CollectionState?> = combine(c.ticker.today, c.settings.settings.map { it.ledgerCurrency }.distinctUntilChanged()) { t, cur -> t to cur }
         .flatMapLatest { (today, cur) ->
             val e = today.toEpochDay()
             combine(c.db.dashboard().collectionRows(e, cur), c.db.promises().observeOpen()) { rows, promises ->
@@ -129,11 +129,11 @@ fun CollectionScreen(onBack: () -> Unit, onOpenCustomer: (String) -> Unit) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row {
                             Text(i.customerName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                            Text(fmt.money(i.outstandingMinor, st.currency), fontWeight = FontWeight.Bold, color = Brand.Navy)
+                            Text(fmt.shown(i.outstandingMinor, st.currency), fontWeight = FontWeight.Bold, color = Brand.Navy)
                         }
-                        if (i.overdueMinor > 0) Text(stringResource(R.string.overdue) + " " + fmt.money(i.overdueMinor, st.currency) + " · " + stringResource(R.string.days_overdue, i.oldestOverdueDays.toInt()), color = Brand.Red, style = MaterialTheme.typography.bodySmall)
-                        if (i.dueTodayMinor > 0) Text(stringResource(R.string.due_today) + " " + fmt.money(i.dueTodayMinor, st.currency), color = Brand.Orange, style = MaterialTheme.typography.bodySmall)
-                        i.openPromiseDateEpochDay?.let { pd -> Text(stringResource(R.string.promised_on, fmt.money(i.openPromiseAmountMinor ?: 0, st.currency), fmt.date(pd)), color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }
+                        if (i.overdueMinor > 0) Text(stringResource(R.string.overdue) + " " + fmt.shown(i.overdueMinor, st.currency) + " · " + stringResource(R.string.days_overdue, i.oldestOverdueDays.toInt()), color = Brand.Red, style = MaterialTheme.typography.bodySmall)
+                        if (i.dueTodayMinor > 0) Text(stringResource(R.string.due_today) + " " + fmt.shown(i.dueTodayMinor, st.currency), color = Brand.Orange, style = MaterialTheme.typography.bodySmall)
+                        i.openPromiseDateEpochDay?.let { pd -> Text(stringResource(R.string.promised_on, fmt.shown(i.openPromiseAmountMinor ?: 0, st.currency), fmt.date(pd)), color = Brand.Blue, style = MaterialTheme.typography.bodySmall) }
                         Text("➜ " + stringResource(actionLabel(e.action)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = Brand.Navy)
                         Row {
                             IconButton(onClick = {

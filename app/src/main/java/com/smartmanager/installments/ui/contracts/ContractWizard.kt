@@ -107,7 +107,7 @@ class WizardVm(val c: AppContainer, val preCustomerId: String?, val draftId: Str
         started = true
         viewModelScope.launch {
             val s = c.settings.current()
-            currency = s.currency; roundWhole = s.roundToWholeUnit; frequency = s.defaultFrequency.takeIf { it != Frequency.CUSTOM } ?: Frequency.MONTHLY
+            currency = s.ledgerCurrency; roundWhole = s.roundToWholeUnit; frequency = s.defaultFrequency.takeIf { it != Frequency.CUSTOM } ?: Frequency.MONTHLY
             terms = s.contractTerms.ifBlank { defaultTerms }
             if (draftId != null) {
                 c.ledger.loadDraft(draftId)?.let { d ->

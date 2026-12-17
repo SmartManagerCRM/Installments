@@ -101,7 +101,7 @@ fun ProductsScreen(onBack: () -> Unit, onEdit: (String?) -> Unit) {
                                             Text(p.name, style = MaterialTheme.typography.titleSmall)
                                             Text(listOfNotNull(p.sku, p.category.takeIf { it.isNotBlank() }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
                                         }
-                                        Text(fmt.money(p.priceMinor), fontWeight = FontWeight.Bold)
+                                        Text(fmt.shown(p.priceMinor), fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -120,7 +120,7 @@ fun ProductEditScreen(id: String?, onBack: () -> Unit) {
     val c = LocalContainer.current
     val settings = LocalSettings.current
     val scope = rememberCoroutineScope()
-    val cur = settings.currency
+    val cur = settings.ledgerCurrency
     val dec = Currencies.of(cur).decimals
     var name by remember { mutableStateOf("") }
     var sku by remember { mutableStateOf("") }

@@ -58,7 +58,8 @@ val LocalDemoActions = compositionLocalOf<DemoActions?> { null }
 fun WelcomeScreen(onDemo: () -> Unit, onSignIn: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Brand.Navy, Color0B3F8F, Brand.Background), startY = 0f, endY = 1700f))) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(12.dp))
+            LanguageBar()
+            Spacer(Modifier.height(16.dp))
             Image(painterResource(R.drawable.ic_logo), null, Modifier.size(84.dp))
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -82,6 +83,20 @@ fun WelcomeScreen(onDemo: () -> Unit, onSignIn: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** Language choice on the very first screen (Arabic / French / English), same mechanism as Settings → Language. */
+@Composable
+private fun LanguageBar() {
+    val current = com.smartmanager.installments.util.AppLanguage.current()
+    val names = listOf("ar" to "العربية", "fr" to "Français", "en" to "English")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        names.forEach { (code, name) ->
+            com.smartmanager.installments.ui.components.SMFilterChip(selected = current == code, onClick = {
+                androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(androidx.core.os.LocaleListCompat.forLanguageTags(code))
+            }) { Text(name) }
         }
     }
 }

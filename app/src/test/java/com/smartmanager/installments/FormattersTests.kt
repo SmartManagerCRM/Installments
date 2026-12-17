@@ -57,4 +57,13 @@ class FormattersTests {
     @Test fun invalidDatePatternFallsBackSafely() {
         assertEquals("15/03/2026", Formatters("en", "not a pattern {{", "TND").date(LocalDate.of(2026, 3, 15)))
     }
+
+    @Test fun shownConvertsToTheDisplayCurrencyAndMoneyNeverDoes() {
+        val rates = com.smartmanager.installments.core.money.ExchangeRates(mapOf("USD" to 1.0, "TND" to 3.0))
+        val f = Formatters("en", "dd/MM/yyyy", "TND", "USD", rates)
+        assertEquals("$100.00", f.shown(300_000, "TND").replace("\u2066", "").replace("\u2069", "").replace("\u00A0", ""))   // screens: converted
+        assertEquals("300,000.000\u00A0TND", f.money(300_000, "TND").replace("\u2066", "").replace("\u2069", ""))             // receipts / forms: the contract's own currency
+        assertEquals(f.money(300_000, "TND"), Formatters("en", "dd/MM/yyyy", "TND").shown(300_000, "TND"))                       // same currency: identical to before
+        assertEquals(f.money(5, "XXX"), f.shown(5, "XXX"))                                                                      // unknown rate: shown as recorded, never guessed
+    }
 }

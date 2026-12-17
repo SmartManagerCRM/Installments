@@ -103,7 +103,8 @@ private fun RealContent(container: AppContainer, windowSize: WindowSizeClass) {
     val lic by container.license.state.collectAsStateWithLifecycle()
     val ready by container.license.ready.collectAsStateWithLifecycle()
     val lang = LocalConfiguration.current.locales[0].language
-    val fmt = remember(lang, settings.dateFormat, settings.currency) { Formatters(lang, settings.dateFormat, settings.currency) }
+    val rates by com.smartmanager.installments.data.fx.RatesStore.get(androidx.compose.ui.platform.LocalContext.current).rates.collectAsStateWithLifecycle()
+    val fmt = remember(lang, settings.dateFormat, settings.currency, settings.ledgerCurrency, rates) { Formatters(lang, settings.dateFormat, settings.ledgerCurrency, settings.currency, rates) }
     val snack = remember { SnackbarHostState() }
     var readOnlyChosen by rememberSaveable { mutableStateOf(false) }
     val edition = container.edition
@@ -154,7 +155,8 @@ private fun DemoRoot(session: DemoSession, windowSize: WindowSizeClass) {
     }
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val lang = LocalConfiguration.current.locales[0].language
-    val fmt = remember(lang, settings.dateFormat, settings.currency) { Formatters(lang, settings.dateFormat, settings.currency) }
+    val rates by com.smartmanager.installments.data.fx.RatesStore.get(androidx.compose.ui.platform.LocalContext.current).rates.collectAsStateWithLifecycle()
+    val fmt = remember(lang, settings.dateFormat, settings.currency, settings.ledgerCurrency, rates) { Formatters(lang, settings.dateFormat, settings.ledgerCurrency, settings.currency, rates) }
     val snack = remember { SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val actions = remember(session) {
