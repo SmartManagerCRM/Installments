@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +64,7 @@ private fun messageText(m: AccessMessage?): String? = m?.let {
         AccessMessage.PAYMENTS_UNAVAILABLE -> R.string.acc_msg_pay_unavailable
         AccessMessage.EMAIL_UNAVAILABLE -> R.string.acc_msg_mail_unavailable
         AccessMessage.ERROR -> R.string.acc_msg_error
+        AccessMessage.STATUS_REFRESHED -> R.string.acc_msg_refreshed
     })
 }
 
@@ -95,12 +97,16 @@ fun AccountPlanSection(access: AccessRuntime) {
     val ctx = LocalContext.current
     var email by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
+    // Opening this screen asks the server for the latest license status (silent), so a license activated for this e-mail shows at once.
+    LaunchedEffect(Unit) { access.refreshStatus(showResult = false) }
     ContentColumn {
         InfoBanner(stringResource(R.string.acc_explain), Brand.Navy, Brand.BlueSoft)
         messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) }
         SectionTitle(stringResource(R.string.acc_plan))
         Text(statusText(s))
         if (s.provisional) Text(stringResource(R.string.acc_provisional), color = Brand.Muted)
+        SecondaryButton(stringResource(R.string.acc_refresh_status), { access.refreshStatus(showResult = true) }, enabled = !s.busy)
+        if (s.email == null) Text(stringResource(R.string.acc_license_signin_note), color = Brand.Muted)
 
         SectionTitle(stringResource(R.string.acc_account))
         if (s.email != null) {

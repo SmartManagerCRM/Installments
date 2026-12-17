@@ -58,4 +58,17 @@ class AccessRuntimeTests {
         r.requestCode("a@example.com").join()
         assertEquals(AccessMessage.NETWORK, r.state.value.message)
     }
+
+    @Test fun refreshStatusOfflineReportsNoConnectionAndKeepsTheCurrentStatus() = runBlocking {
+        val r = runtime(FakeClock()); delay(200)
+        val before = r.state.value.decision
+        r.refreshStatus(showResult = true).join()
+        assertEquals(AccessMessage.NETWORK, r.state.value.message)
+        assertEquals(before.state, r.state.value.decision.state)
+        assertEquals(before.granted, r.state.value.decision.granted)
+        assertFalse(r.state.value.busy)
+        r.dismissMessage()
+        r.refreshStatus(showResult = false).join() // the automatic refresh on screen open is silent
+        assertEquals(null, r.state.value.message)
+    }
 }
