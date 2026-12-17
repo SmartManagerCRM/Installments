@@ -37,8 +37,8 @@ interface AssistantIdentity {
 }
 
 class AccessIdentity(private val access: AccessRuntime) : AssistantIdentity {
-    override fun credentials() = identity.credentials()
-    override suspend fun register() { identity.register() }
+    override fun credentials() = access.assistantCredentials()
+    override suspend fun register() { access.registerNow() }
 }
 
 class DemoIdentity(context: Context) : AssistantIdentity {
