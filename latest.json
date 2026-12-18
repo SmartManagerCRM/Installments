@@ -1,0 +1,8 @@
+{
+  "versionCode": 216,
+  "versionName": "1.0.116",
+  "sha256": "635a0e12abed85e37c363e4a6eea72050bac1e8119147ef067ae3612e8134ce4",
+  "sizeBytes": 2431706,
+  "notes": "When the plan is paid (lifetime), Account & plan shows a green Paid - thank you banner with Lifetime access and no longer offers the Upgrade, checkout and restore-purchase options. Trial, expired and time-limited plans still show Upgrade.",
+  "apkUrl": "https://github.com/SmartManagerCRM/Installments/raw/ci-release/SmartManager-Installments.apk"
+}
