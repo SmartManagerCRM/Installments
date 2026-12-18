@@ -618,4 +618,6 @@
     <string name="bk2_restore_intro">اختر ملف نسخة احتياطية. يُفحص بالكامل قبل أي تغيير، وإذا فشلت الاستعادة تبقى بياناتك الحالية كما هي.</string>
     <string name="bk2_phone_backups">النسخ المحفوظة على هذا الهاتف</string>
     <string name="bk2_license_note">لا تتضمن النسخ الاحتياطية ترخيصك أو حسابك. الاستعادة على هاتف آخر لا تفعّله هناك.</string>
+    <string name="acc_paid_title">تم الدفع — شكرًا لك!</string>
+    <string name="acc_paid_note">تم تأكيد الدفع وجميع الميزات مفتوحة. لا يوجد شيء آخر لشرائه.</string>
 </resources>

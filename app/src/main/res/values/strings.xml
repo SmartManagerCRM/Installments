@@ -618,4 +618,6 @@
     <string name="bk2_restore_intro">Choose a backup file. It is checked completely before anything changes, and a failed restore leaves your current data untouched.</string>
     <string name="bk2_phone_backups">Backups saved on this phone</string>
     <string name="bk2_license_note">Backups never include your license or account. Restoring on another phone does not activate it there.</string>
+    <string name="acc_paid_title">Paid — thank you!</string>
+    <string name="acc_paid_note">Your payment is confirmed and every feature is unlocked. There is nothing else to buy.</string>
 </resources>

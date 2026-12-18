@@ -103,8 +103,14 @@ fun AccountPlanSection(access: AccessRuntime) {
     ContentColumn {
         InfoBanner(stringResource(R.string.acc_explain), Brand.Navy, Brand.BlueSoft)
         messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) }
+        // A paid lifetime plan (bought here, or granted by SmartManager) is final: say so clearly and offer nothing more to buy.
+        val paidLifetime = !s.provisional && s.decision.state == AccessState.FULL && s.decision.expiresAtMs == null
         SettingsCard(stringResource(R.string.acc_plan)) {
-        Text(statusText(s))
+        if (paidLifetime) {
+            InfoBanner("✓ " + stringResource(R.string.acc_paid_title), Brand.Green, Brand.GreenSoft)
+            Text(statusText(s), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text(stringResource(R.string.acc_paid_note), color = Brand.Muted)
+        } else Text(statusText(s))
         if (s.provisional) Text(stringResource(R.string.acc_provisional), color = Brand.Muted)
         SecondaryButton(stringResource(R.string.acc_refresh_status), { access.refreshStatus(showResult = true) }, enabled = !s.busy)
         if (s.email == null) Text(stringResource(R.string.acc_license_signin_note), color = Brand.Muted)
@@ -127,7 +133,7 @@ fun AccountPlanSection(access: AccessRuntime) {
         }
         }
 
-        SettingsCard(stringResource(R.string.acc_upgrade)) {
+        if (!paidLifetime) SettingsCard(stringResource(R.string.acc_upgrade)) {
         if (s.plans.isEmpty()) Text(stringResource(R.string.acc_no_plans), color = Brand.Muted)
         messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) } // shown next to the buttons too, so a failed tap is never silent
         s.plans.forEach { p -> PrimaryButton(planLabel(p), { access.upgrade(p.id) { openBrowser(ctx, it) } }, enabled = !s.busy, orange = true) }

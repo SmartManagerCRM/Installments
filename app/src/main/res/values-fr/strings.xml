@@ -618,4 +618,6 @@
     <string name="bk2_restore_intro">Choisissez un fichier de sauvegarde. Il est entièrement vérifié avant tout changement, et une restauration échouée laisse vos données actuelles intactes.</string>
     <string name="bk2_phone_backups">Sauvegardes enregistrées sur ce téléphone</string>
     <string name="bk2_license_note">Les sauvegardes n\'incluent jamais votre licence ni votre compte. La restauration sur un autre téléphone ne l\'y active pas.</string>
+    <string name="acc_paid_title">Payé — merci !</string>
+    <string name="acc_paid_note">Votre paiement est confirmé et toutes les fonctions sont débloquées. Il n\'y a rien d\'autre à acheter.</string>
 </resources>

@@ -1,5 +1,6 @@
 # Changelog (every entry is delivered to customers as an in-app update)
 
+- Account & plan: a paid plan is now shown clearly ("Paid — thank you!", lifetime access) and the Upgrade section is hidden when there is nothing left to buy.
 - Backup & restore page simplified to the same clear sections as the Loyalty app: Automatic & cloud backup, Create backup (optional passphrase), Restore from backup; history and folder options fold away.
 - Dashboard: Sign in / Sign out button under the header (shows the signed-in e-mail; signing out never touches your data).
 - Currency: changing the currency in Settings now converts every amount shown in the app automatically (latest exchange rate, with offline fallback). Contracts, payments and receipts keep the currency they were recorded in.
