@@ -620,4 +620,54 @@
     <string name="bk2_license_note">Les sauvegardes n\'incluent jamais votre licence ni votre compte. La restauration sur un autre téléphone ne l\'y active pas.</string>
     <string name="acc_paid_title">Payé — merci !</string>
     <string name="acc_paid_note">Votre paiement est confirmé et toutes les fonctions sont débloquées. Il n\'y a rien d\'autre à acheter.</string>
+    <string name="promo_welcome_title">BIENVENUE SUR SMARTMANAGER !</string>
+    <string name="promo_welcome_sub">Profitez d\'une offre de bienvenue spéciale.</string>
+    <string name="promo_get_off">OBTENEZ %1$s DE REMISE SUR VOTRE ABONNEMENT.</string>
+    <string name="promo_subscribe_within">Abonnez-vous dans vos %1$d premières heures et économisez %2$s.</string>
+    <string name="promo_regular_price">Prix normal</string>
+    <string name="promo_expires_in">Expire dans %1$s</string>
+    <string name="promo_ends_on">L\'offre se termine le %1$s</string>
+    <string name="promo_subscribe_now">S\'ABONNER – ÉCONOMISEZ %1$s</string>
+    <string name="promo_continue">CONTINUER À UTILISER L\'APPLICATION</string>
+    <string name="promo_trial_note">Votre essai gratuit de sept jours reste actif même après l\'expiration de votre remise.</string>
+    <string name="promo_banner_title">OFFRE DE BIENVENUE SPÉCIALE</string>
+    <string name="promo_banner_text">Économisez %1$s sur votre abonnement SmartManager.</string>
+    <string name="promo_claim">PROFITER DE MA REMISE</string>
+    <string name="promo_days_hours">%1$s, %2$s</string>
+    <string name="promo_hours_minutes">%1$s, %2$s</string>
+    <string name="promo_plan_label">%1$s — au lieu de %2$s, maintenant %3$s</string>
+    <string name="gate_title">Vérifiez votre e-mail</string>
+    <string name="gate_body">Saisissez votre adresse e-mail. Nous vous enverrons un code à 6 chiffres pour confirmer qu\'elle vous appartient.</string>
+    <string name="gate_email">Adresse e-mail</string>
+    <string name="gate_send">Envoyer le code</string>
+    <string name="gate_code">Code à 6 chiffres</string>
+    <string name="gate_sent">Nous avons envoyé un code à %1$s. Il expire dans quelques minutes.</string>
+    <string name="gate_verify">Vérifier</string>
+    <string name="gate_resend">Renvoyer le code</string>
+    <string name="gate_resend_in">Renvoyer dans %1$d s</string>
+    <string name="gate_change_email">Utiliser un autre e-mail</string>
+    <string name="gate_optin">M\'envoyer des offres et des nouveautés par e-mail (facultatif)</string>
+    <string name="gate_err_invalid">Code incorrect ou expiré. Vérifiez-le ou demandez-en un nouveau.</string>
+    <string name="gate_err_email">Saisissez une adresse e-mail valide.</string>
+    <string name="gate_err_soon">Patientez un instant avant de demander un autre code.</string>
+    <string name="gate_err_network">Pas de connexion. Vérifiez votre internet et réessayez.</string>
+    <string name="gate_err_other">Un problème est survenu. Réessayez.</string>
+    <string name="gate_err_unavailable">La vérification par e-mail n\'est pas disponible pour le moment. Réessayez plus tard.</string>
+    <string name="choose_title">E-mail vérifié</string>
+    <string name="choose_body">Que souhaitez-vous faire ?</string>
+    <string name="choose_demo_desc">Découvrez une entreprise de démonstration complète. Rien n\'est réel et aucun essai n\'est consommé.</string>
+    <string name="choose_business">DÉMARRER MON ACTIVITÉ</string>
+    <string name="choose_business_desc">Créez votre vraie activité et démarrez votre essai gratuit de 7 jours.</string>
+    <plurals name="promo_days">
+        <item quantity="one">%d jour</item>
+        <item quantity="other">%d jours</item>
+    </plurals>
+    <plurals name="promo_hours">
+        <item quantity="one">%d heure</item>
+        <item quantity="other">%d heures</item>
+    </plurals>
+    <plurals name="promo_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
 </resources>

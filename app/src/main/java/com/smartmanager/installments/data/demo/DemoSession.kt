@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-enum class EntryMode { LOADING, WELCOME, DEMO, REAL }
+enum class EntryMode { LOADING, WELCOME, VERIFY, CHOOSE, DEMO, REAL }
 
 /**
  * Which environment the app is showing: the first-launch welcome screen, the DEMO shop or the owner's REAL business.
@@ -28,6 +28,9 @@ class DemoSession(
     private val context: Context,
     private val realDb: AppDatabase,
     private val clock: AppClock,
+    /** True when new visitors must verify an e-mail (OTP) before entering the demo or the business. */
+    private val gateRequired: () -> Boolean = { false },
+    private val verified: () -> Boolean = { false },
     private val demoContainer: (AppDatabase) -> AppContainer,
 ) {
     private val prefs = context.getSharedPreferences("smi_entry", Context.MODE_PRIVATE)
@@ -47,6 +50,7 @@ class DemoSession(
             prefs.getBoolean(K_DEMO, false) -> EntryMode.DEMO
             prefs.getBoolean(K_REAL, false) -> EntryMode.REAL
             existingUser() -> { prefs.edit().putBoolean(K_REAL, true).apply(); EntryMode.REAL }
+            gateRequired() && verified() -> EntryMode.CHOOSE   // verified earlier but never chose: ask now
             else -> EntryMode.WELCOME
         }
     }
@@ -59,6 +63,19 @@ class DemoSession(
         if (updated) return true
         return runCatching { withContext(Dispatchers.IO) { realDb.bulk().customerCount() > 0 } }.getOrDefault(false)
     }
+
+    private var target: EntryMode? = null
+
+    /** Welcome buttons: a new visitor verifies an e-mail first (then chooses); someone already verified goes straight where they tapped. */
+    fun startDemo() = start(EntryMode.DEMO)
+    fun startReal() = start(EntryMode.REAL)
+    private fun start(t: EntryMode) {
+        if (!gateRequired() || verified()) { if (t == EntryMode.DEMO) chooseDemo() else chooseReal(); return }
+        target = t; _mode.value = EntryMode.VERIFY
+    }
+    /** The e-mail code was accepted: the customer now chooses Explore demo or Start my business. */
+    fun emailVerified() { target = null; _mode.value = EntryMode.CHOOSE }
+    fun backToWelcome() { target = null; _mode.value = EntryMode.WELCOME }
 
     fun chooseReal() { prefs.edit().putBoolean(K_REAL, true).putBoolean(K_DEMO, false).apply(); _mode.value = EntryMode.REAL }
     fun chooseDemo() { _error.value = false; prefs.edit().putBoolean(K_DEMO, true).apply(); _mode.value = EntryMode.DEMO }

@@ -84,7 +84,9 @@ fun AppRoot(container: AppContainer, windowSize: WindowSizeClass) {
         container.updates?.let { com.smartmanager.installments.ui.update.UpdateDialog(it) }
         when (mode) {
             EntryMode.LOADING -> Box(Modifier.fillMaxSize().background(Brand.Background), contentAlignment = androidx.compose.ui.Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
-            EntryMode.WELCOME -> WelcomeScreen(onDemo = session::chooseDemo, onSignIn = session::chooseReal)
+            EntryMode.WELCOME -> WelcomeScreen(onDemo = session::startDemo, onSignIn = session::startReal)
+            EntryMode.VERIFY -> container.emailGate?.let { com.smartmanager.installments.ui.welcome.EmailGateScreen(it, onVerified = session::emailVerified, onBack = session::backToWelcome) }
+            EntryMode.CHOOSE -> com.smartmanager.installments.ui.welcome.ChooseScreen(onDemo = session::chooseDemo, onBusiness = session::chooseReal)
             EntryMode.DEMO -> DemoRoot(session, windowSize)
             EntryMode.REAL -> RealRoot(container, windowSize, themed = false)
         }
@@ -219,6 +221,7 @@ internal fun MainShell(windowSize: WindowSizeClass, snack: SnackbarHostState, li
                 AppNavHost(nav, wide)
             }
         }
+        LocalContainer.current.access?.let { com.smartmanager.installments.ui.promo.PromoWelcomeDialog(it) }
         // Floating AI assistant bubble: bottom corner, on the main screens only (never over forms).
         val assistant = LocalContainer.current.assistant
         // Always the PHYSICAL bottom-right corner (also in Arabic/RTL). In left-to-right languages the "+" buttons sit there too, so the bubble rides just above them.

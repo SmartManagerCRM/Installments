@@ -44,6 +44,14 @@ data class AccessUi(
     val pendingPayment: String? = null,
 )
 
+/** Storage keys shared with the first-launch e-mail gate (which verifies the e-mail before the business exists). */
+object AccessKeys { const val TOKEN = "acc.token"; const val EMAIL = "acc.email"; const val LINKED = "acc.linked"; const val PROMO_ACTIVATED = "acc.promo.act"; const val WELCOME_SHOWN = "acc.promo.welcome." }
+
+/** The customer's welcome offer as the app shows it. [fetchedElapsedMs] is the phone's monotonic clock at the fetch: the countdown never trusts the phone's date. */
+data class PromoUi(val status: com.smartmanager.installments.core.access.PromoStatus? = null, val fetchedElapsedMs: Long = 0L, val showWelcome: Boolean = false) {
+    val offer get() = status?.offer
+}
+
 /**
  * Account / trial / entitlement logic of the DIRECT edition (only created when a backend URL is configured).
  *
@@ -65,6 +73,8 @@ class AccessRuntime(
 ) {
     private val _state = MutableStateFlow(AccessUi())
     val state: StateFlow<AccessUi> = _state.asStateFlow()
+    private val _promo = MutableStateFlow(PromoUi())
+    val promo: StateFlow<PromoUi> = _promo.asStateFlow()
     val granted: StateFlow<Boolean> = state.map { it.decision.granted }.stateIn(scope, SharingStarted.Eagerly, false)
 
     private val installationId: String by lazy { secrets.get(K_INST) ?: ("inst-" + randomId(12)).also { secrets.put(K_INST, it) } }
@@ -126,8 +136,41 @@ class AccessRuntime(
             is AccessResult.Err -> {}
         }
         if (_state.value.plans.isEmpty()) (api.plans() as? AccessResult.Ok)?.let { _state.value = _state.value.copy(plans = it.value) }
+        if (reached) try { syncPromo() } catch (e: Exception) { /* offers are optional: never break the trial/entitlement sync */ }
         return reached
     }
+
+    /**
+     * Welcome offer: needs a signed-in account whose installation is linked. The first time, the server is told that the real business trial is running
+     * (that is when the countdown starts, on the server's clock); afterwards the status is just refreshed.
+     */
+    private suspend fun syncPromo() {
+        val t = token() ?: run { _promo.value = PromoUi(); return }
+        if (secrets.get(AccessKeys.LINKED) != "1") {
+            // An account verified before this installation existed (first-launch gate): attach it, exactly like "Restore purchase" does.
+            when (val r = api.restorePurchase(t, installationId)) {
+                is AccessResult.Ok -> { accept(r.value.first, r.value.second); secrets.put(AccessKeys.LINKED, "1") }
+                is AccessResult.Err -> { if (r.error == AccessApiError.UNAUTHORIZED) { secrets.put(AccessKeys.TOKEN, ""); secrets.put(AccessKeys.EMAIL, ""); recompute() }; return }
+            }
+        }
+        val first = secrets.get(AccessKeys.PROMO_ACTIVATED) != "1"
+        when (val r = if (first) api.activatePromotion(t, installationId) else api.promotionStatus(t)) {
+            is AccessResult.Ok -> {
+                if (first) secrets.put(AccessKeys.PROMO_ACTIVATED, "1")
+                val st = r.value
+                val seen = st.offer?.let { secrets.get(AccessKeys.WELCOME_SHOWN + it.entitlementId) == "1" } ?: true
+                _promo.value = PromoUi(st, android.os.SystemClock.elapsedRealtime(), showWelcome = !seen)
+            }
+            is AccessResult.Err -> if (r.error == AccessApiError.UNAUTHORIZED) { secrets.put(AccessKeys.TOKEN, ""); secrets.put(AccessKeys.EMAIL, ""); _promo.value = PromoUi(); recompute() }
+        }
+    }
+
+    /** The welcome pop-up is shown once per offer; dismissing it never affects eligibility. */
+    fun dismissWelcome() {
+        _promo.value.offer?.let { secrets.put(AccessKeys.WELCOME_SHOWN + it.entitlementId, "1") }
+        _promo.value = _promo.value.copy(showWelcome = false)
+    }
+    fun showWelcomeAgain() { if (_promo.value.offer != null) _promo.value = _promo.value.copy(showWelcome = true) }
 
     /**
      * Pulls the latest signed entitlement right now. Used when the License / Account screen opens and by its "Refresh" button, so a license that
@@ -178,6 +221,7 @@ class AccessRuntime(
         when (val r = api.verifyCode(email.trim(), code.trim(), installationId, deviceKey)) {
             is AccessResult.Ok -> {
                 secrets.put(K_TOKEN, r.value.token); secrets.put(K_EMAIL, r.value.email)
+                secrets.put(AccessKeys.LINKED, "1"); secrets.put(AccessKeys.PROMO_ACTIVATED, "") // the server linked this installation: tell it about the real business trial next
                 // Signing in only attaches the purchase side; local business data is never touched or replaced.
                 _state.value = _state.value.copy(codeSent = false, message = AccessMessage.SIGNED_IN)
                 sync(force = true)
@@ -191,7 +235,8 @@ class AccessRuntime(
 
     fun signOut() = scope.launch {
         secrets.get(K_TOKEN)?.let { api.signOut(it) }
-        secrets.put(K_TOKEN, ""); secrets.put(K_EMAIL, "")
+        secrets.put(K_TOKEN, ""); secrets.put(K_EMAIL, ""); secrets.put(AccessKeys.LINKED, ""); secrets.put(AccessKeys.PROMO_ACTIVATED, "")
+        _promo.value = PromoUi()
         recompute(); say(AccessMessage.SIGNED_OUT)
     }
 
@@ -242,8 +287,8 @@ class AccessRuntime(
     val signedIn: Boolean get() = token() != null
 
     private companion object {
-        const val K_INST = "acc.inst"; const val K_KEY = "acc.devkey"; const val K_ENT = "acc.ent"; const val K_TOKEN = "acc.token"
-        const val K_EMAIL = "acc.email"; const val K_SEEN = "acc.seen"; const val K_FIRST = "acc.first"
+        const val K_INST = "acc.inst"; const val K_KEY = "acc.devkey"; const val K_ENT = "acc.ent"; const val K_TOKEN = AccessKeys.TOKEN
+        const val K_EMAIL = AccessKeys.EMAIL; const val K_SEEN = "acc.seen"; const val K_FIRST = "acc.first"
     }
 }
 

@@ -620,4 +620,54 @@
     <string name="bk2_license_note">Backups never include your license or account. Restoring on another phone does not activate it there.</string>
     <string name="acc_paid_title">Paid — thank you!</string>
     <string name="acc_paid_note">Your payment is confirmed and every feature is unlocked. There is nothing else to buy.</string>
+    <string name="promo_welcome_title">WELCOME TO SMARTMANAGER!</string>
+    <string name="promo_welcome_sub">Enjoy a special welcome offer.</string>
+    <string name="promo_get_off">GET %1$s OFF YOUR SUBSCRIPTION.</string>
+    <string name="promo_subscribe_within">Subscribe within your first %1$d hours and save %2$s.</string>
+    <string name="promo_regular_price">Regular price</string>
+    <string name="promo_expires_in">Expires in %1$s</string>
+    <string name="promo_ends_on">Offer ends %1$s</string>
+    <string name="promo_subscribe_now">SUBSCRIBE NOW – SAVE %1$s</string>
+    <string name="promo_continue">CONTINUE USING THE APP</string>
+    <string name="promo_trial_note">Your seven-day free trial remains active even after your special discount expires.</string>
+    <string name="promo_banner_title">SPECIAL WELCOME OFFER</string>
+    <string name="promo_banner_text">Save %1$s on your SmartManager subscription.</string>
+    <string name="promo_claim">CLAIM MY DISCOUNT</string>
+    <string name="promo_days_hours">%1$s, %2$s</string>
+    <string name="promo_hours_minutes">%1$s, %2$s</string>
+    <string name="promo_plan_label">%1$s — was %2$s, now %3$s</string>
+    <string name="gate_title">Verify your email</string>
+    <string name="gate_body">Enter your email address. We will send you a 6-digit code to confirm it is yours.</string>
+    <string name="gate_email">Email address</string>
+    <string name="gate_send">Send code</string>
+    <string name="gate_code">6-digit code</string>
+    <string name="gate_sent">We sent a code to %1$s. It expires in a few minutes.</string>
+    <string name="gate_verify">Verify</string>
+    <string name="gate_resend">Resend code</string>
+    <string name="gate_resend_in">Resend in %1$d s</string>
+    <string name="gate_change_email">Use another email</string>
+    <string name="gate_optin">Send me offers and product updates by email (optional)</string>
+    <string name="gate_err_invalid">Wrong or expired code. Check it and try again, or request a new one.</string>
+    <string name="gate_err_email">Enter a valid email address.</string>
+    <string name="gate_err_soon">Please wait a moment before asking for another code.</string>
+    <string name="gate_err_network">No connection. Check your internet and try again.</string>
+    <string name="gate_err_other">Something went wrong. Try again.</string>
+    <string name="gate_err_unavailable">Email verification is not available right now. Try again later.</string>
+    <string name="choose_title">Email verified</string>
+    <string name="choose_body">What would you like to do?</string>
+    <string name="choose_demo_desc">Look around a fully populated demonstration business. Nothing here is real and no trial is used.</string>
+    <string name="choose_business">START MY BUSINESS</string>
+    <string name="choose_business_desc">Create your real business and start your free 7-day trial.</string>
+    <plurals name="promo_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="promo_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="promo_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
 </resources>

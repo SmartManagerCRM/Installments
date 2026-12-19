@@ -20,3 +20,7 @@ DEFAULT_PRODUCT_ID = "smartmanager.installments"
 # Free AI assistant (Cloudflare Workers AI, free daily allowance)
 [ai]
 binding = "AI"
+
+# Promotions: expire offers and send the 48h/24h/6h reminders (opted-in customers only)
+[triggers]
+crons = ["*/30 * * * *"]

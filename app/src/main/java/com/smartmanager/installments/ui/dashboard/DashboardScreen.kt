@@ -75,6 +75,7 @@ import com.smartmanager.installments.ui.components.SMCard
 import com.smartmanager.installments.ui.components.SectionTitle
 import com.smartmanager.installments.ui.components.StatusChip
 import com.smartmanager.installments.ui.components.appVm
+import com.smartmanager.installments.ui.components.LocalContainer
 import com.smartmanager.installments.ui.components.rememberReminderLauncher
 import com.smartmanager.installments.ui.theme.Brand
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -159,6 +160,7 @@ fun DashboardScreen(
         }
 
         com.smartmanager.installments.ui.access.AccountStrip(onSignIn)
+        LocalContainer.current.access?.let { com.smartmanager.installments.ui.promo.PromoBanner(it) }
 
         val st = s
         if (st == null) {

@@ -87,9 +87,14 @@ class AppContainer(
         BackupManager(context, backup, backupSecrets, clock, BackupHistory(File(context.filesDir, if (demoMode) "backup-history-demo.json" else "backup-history.json")), LocalDestination.create(context))
     }
     val demo = DemoData(db, ledger, clock)
+    /** First-launch e-mail verification (OTP). Null where no backend is built in (debug, tests, Play edition) and in the demo: then there is nothing to verify against. */
+    val emailGate: com.smartmanager.installments.data.access.EmailGate? by lazy {
+        if (demoMode || edition != null) null
+        else AccessFactory.createApi(context)?.let { com.smartmanager.installments.data.access.EmailGate(it, secrets, { com.smartmanager.installments.util.AppLanguage.current() }) }
+    }
     /** First-launch welcome / demo / real switch. Only the real container has one. */
     val session: com.smartmanager.installments.data.demo.DemoSession? =
-        if (demoMode) null else com.smartmanager.installments.data.demo.DemoSession(context, db, clock) { demoDb ->
+        if (demoMode) null else com.smartmanager.installments.data.demo.DemoSession(context, db, clock, gateRequired = { emailGate != null }, verified = { emailGate?.isVerified() == true }) { demoDb ->
             AppContainer(context, demoDb, clock, com.smartmanager.installments.data.repo.InMemorySecretStore(), keyRing, demoMode = true)
         }
     val reports = ReportBuilder(context, db, settings, clock)

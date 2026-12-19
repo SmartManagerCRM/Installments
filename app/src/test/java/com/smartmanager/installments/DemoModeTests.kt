@@ -124,4 +124,38 @@ class DemoModeTests {
         // exit demo returns to the welcome screen
         existing.chooseDemo(); existing.exitToWelcome(); assertEquals(EntryMode.WELCOME, existing.mode.value)
     }
+
+    private fun session(gate: Boolean, verified: () -> Boolean) =
+        com.smartmanager.installments.data.demo.DemoSession(env.context, env.db, env.clock, gateRequired = { gate }, verified = verified) { error("demo container is not needed here") }
+
+    @Test fun newVisitorsMustVerifyAnEmailBeforeDemoOrBusiness_thenChoose() = runBlocking {
+        var verified = false
+        val s = session(true) { verified }
+        s.resolveInitial(); assertEquals(EntryMode.WELCOME, s.mode.value)
+        s.startDemo(); assertEquals(EntryMode.VERIFY, s.mode.value)            // Explore demo needs the e-mail too
+        s.backToWelcome(); assertEquals(EntryMode.WELCOME, s.mode.value)
+        s.startReal(); assertEquals(EntryMode.VERIFY, s.mode.value)             // so does Sign in / Create account
+        verified = true; s.emailVerified(); assertEquals(EntryMode.CHOOSE, s.mode.value)
+        s.chooseReal(); assertEquals(EntryMode.REAL, s.mode.value)
+    }
+
+    @Test fun anAlreadyVerifiedVisitorGoesStraightToWhereTheyTapped_andResumesAtTheChoice() = runBlocking {
+        val s = session(true) { true }
+        s.resolveInitial(); assertEquals(EntryMode.CHOOSE, s.mode.value)        // verified earlier, never chose
+        s.startDemo(); assertEquals(EntryMode.DEMO, s.mode.value)
+        val t = session(true) { true }
+        t.chooseReal(); t.startDemo()
+        assertEquals(EntryMode.DEMO, t.mode.value)
+    }
+
+    @Test fun existingUsersAreNeverForcedThroughVerification() = runBlocking {
+        env.customers.save(CustomerInput(null, "Existing", "20111222", null, "", null, ""))
+        val s = session(true) { false }
+        s.resolveInitial(); assertEquals(EntryMode.REAL, s.mode.value)
+    }
+
+    @Test fun withoutABackendThereIsNothingToVerifyAgainst() = runBlocking {
+        val s = session(false) { false }
+        s.resolveInitial(); s.startDemo(); assertEquals(EntryMode.DEMO, s.mode.value)
+    }
 }

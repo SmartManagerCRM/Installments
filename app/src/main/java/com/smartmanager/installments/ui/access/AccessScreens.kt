@@ -69,7 +69,7 @@ private fun messageText(m: AccessMessage?): String? = m?.let {
     })
 }
 
-private fun openBrowser(ctx: Context, url: String) {
+internal fun openBrowser(ctx: Context, url: String) {
     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
@@ -136,7 +136,14 @@ fun AccountPlanSection(access: AccessRuntime) {
         if (!paidLifetime) SettingsCard(stringResource(R.string.acc_upgrade)) {
         if (s.plans.isEmpty()) Text(stringResource(R.string.acc_no_plans), color = Brand.Muted)
         messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) } // shown next to the buttons too, so a failed tap is never silent
-        s.plans.forEach { p -> PrimaryButton(planLabel(p), { access.upgrade(p.id) { openBrowser(ctx, it) } }, enabled = !s.busy, orange = true) }
+        val offerPlans = access.promo.collectAsStateWithLifecycle().value.offer?.plans.orEmpty()
+        val fmt = LocalFmt.current
+        s.plans.forEach { p ->
+            // The server decides the price (a running welcome offer is applied there); this only shows it.
+            val deal = offerPlans.firstOrNull { it.planId == p.id }
+            val label = if (deal == null) planLabel(p) else stringResource(R.string.promo_plan_label, p.name, fmt.money(deal.listPriceMinor, deal.currency), fmt.money(deal.finalPriceMinor, deal.currency))
+            PrimaryButton(label, { access.upgrade(p.id) { openBrowser(ctx, it) } }, enabled = !s.busy, orange = true)
+        }
         Text(stringResource(R.string.acc_checkout_note), color = Brand.Muted)
         SecondaryButton(stringResource(R.string.acc_restore_purchase), { access.restorePurchase() }, enabled = !s.busy)
         Text(stringResource(R.string.acc_restore_note), color = Brand.Muted)

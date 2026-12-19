@@ -17,13 +17,20 @@ object AccessFactory {
         null // never let the optional account/trial feature stop the app from starting: legacy licensing keeps working
     }
 
-    private fun build(context: Context, secrets: SecretStore, clock: AppClock): AccessRuntime? {
+    /** The backend client, or null when no backend / public key is built in (debug, tests, Play edition). Used by the first-launch e-mail gate, which must NOT start the account/trial machinery. */
+    fun createApi(context: Context): AccessApi? = try { apiAndRing(context)?.first } catch (e: Throwable) { null }
+
+    private fun apiAndRing(context: Context): Pair<AccessApi, PublicKeyRing>? {
         if (BuildConfig.ACTIVATION_URL.isBlank()) return null
         // Referenced statically (R.raw): looking it up by NAME can fail in release builds, where resource names may be optimised away.
         val pem = runCatching { context.resources.openRawResource(com.smartmanager.installments.R.raw.activation_public_key).bufferedReader().use { it.readText() } }.getOrDefault("")
         val ring = runCatching { PublicKeyRing.fromPems(listOf(pem)) }.getOrNull()?.takeUnless { it.isEmpty() } ?: return null
         val api = AccessApi(BuildConfig.ACTIVATION_URL, BuildConfig.ACTIVATION_PRODUCT_ID, ring)
-        if (!api.configured) return null
+        return if (api.configured) api to ring else null
+    }
+
+    private fun build(context: Context, secrets: SecretStore, clock: AppClock): AccessRuntime? {
+        val (api, ring) = apiAndRing(context) ?: return null
         val seed = { android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID) }
         return AccessRuntime(api, secrets, clock, ring, BuildConfig.ACTIVATION_PRODUCT_ID, BuildConfig.VERSION_NAME, deviceSeed = seed)
     }

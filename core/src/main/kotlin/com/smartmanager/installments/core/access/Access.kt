@@ -10,7 +10,10 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -196,6 +199,31 @@ class AccessApi(
             }.getOrElse { AccessResult.Err(AccessApiError.SERVER) }
         }
 
+    /**
+     * Verifies the e-mail code WITHOUT registering a business installation (used by the first-launch gate: verifying an e-mail must not start the trial).
+     * [marketingOptIn] is the user's explicit consent for promotional e-mails (never pre-ticked); [language] picks the language of those e-mails.
+     */
+    fun verifyEmail(email: String, code: String, marketingOptIn: Boolean, language: String): AccessResult<AccessSession> =
+        when (val r = call("POST", "/v1/auth/otp/verify", buildJsonObject { put("email", email); put("code", code); put("marketingOptIn", marketingOptIn); put("language", language) })) {
+            is AccessResult.Err -> r
+            is AccessResult.Ok -> runCatching {
+                val acct = r.value.getValue("account").jsonObject
+                AccessResult.Ok(AccessSession(r.value.getValue("sessionToken").jsonPrimitive.content, acct.getValue("email").jsonPrimitive.content, acct.getValue("id").jsonPrimitive.content, null))
+            }.getOrElse { AccessResult.Err(AccessApiError.SERVER) }
+        }
+
+    /** The customer's current promotional offer (server-side countdown), or none. */
+    fun promotionStatus(token: String): AccessResult<PromoStatus> = promo(call("GET", "/v1/promotions/status?productId=$productId", null, token))
+
+    /** Tells the server the real business trial is running on this installation: the welcome offer countdown starts then (once per account). */
+    fun activatePromotion(token: String, installationId: String): AccessResult<PromoStatus> =
+        promo(call("POST", "/v1/promotions/activate", buildJsonObject { put("productId", productId); put("installationId", installationId) }, token))
+
+    private fun promo(r: AccessResult<JsonObject>): AccessResult<PromoStatus> = when (r) {
+        is AccessResult.Err -> r
+        is AccessResult.Ok -> runCatching<AccessResult<PromoStatus>> { AccessResult.Ok(PromoStatus.parse(r.value)) }.getOrElse { AccessResult.Err(AccessApiError.SERVER) }
+    }
+
     fun signOut(token: String): AccessResult<Unit> = unit(call("POST", "/v1/auth/signout", buildJsonObject { }, token))
 
     fun plans(): AccessResult<List<PlanInfo>> = when (val r = call("GET", "/v1/plans?productId=$productId", null)) {
@@ -220,4 +248,43 @@ class AccessApi(
     }
 
     private fun unit(r: AccessResult<JsonObject>): AccessResult<Unit> = when (r) { is AccessResult.Err -> r; is AccessResult.Ok -> AccessResult.Ok(Unit) }
+}
+
+
+/** One plan of the current offer: regular price, server-computed discount and the price Dodo will charge. */
+data class PromoPlan(val planId: String, val name: String, val type: String, val listPriceMinor: Long, val discountMinor: Long, val finalPriceMinor: Long, val currency: String)
+
+/** A customer's offer. Times come from the SERVER; [PromoCountdown] turns them into a remaining time that a phone clock change cannot stretch. */
+data class PromoOffer(val entitlementId: String, val name: String, val percent: Double?, val activatedAtMs: Long, val expiresAtMs: Long, val plans: List<PromoPlan>) {
+    val durationHours: Int get() = ((expiresAtMs - activatedAtMs) / 3_600_000L).toInt()
+}
+
+data class PromoStatus(val serverNowMs: Long, val offer: PromoOffer?, val firstActivation: Boolean = false) {
+    companion object {
+        fun parse(o: JsonObject): PromoStatus {
+            val now = o.getValue("serverNow").jsonPrimitive.long
+            val p = (o["promotion"] as? JsonObject)
+            val offer = p?.let {
+                PromoOffer(
+                    it.getValue("entitlementId").jsonPrimitive.content, it["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    (it["percent"] as? JsonPrimitive)?.takeIf { x -> x !is JsonNull }?.doubleOrNull,
+                    it.getValue("activatedAt").jsonPrimitive.long, it.getValue("expiresAt").jsonPrimitive.long,
+                    it.getValue("plans").jsonArray.map { x -> x.jsonObject }.map { x ->
+                        PromoPlan(x.getValue("planId").jsonPrimitive.content, x["name"]?.jsonPrimitive?.contentOrNull.orEmpty(), x["type"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                            x.getValue("listPriceMinor").jsonPrimitive.long, x.getValue("discountMinor").jsonPrimitive.long, x.getValue("finalPriceMinor").jsonPrimitive.long, x.getValue("currency").jsonPrimitive.content)
+                    },
+                )
+            }
+            return PromoStatus(now, offer, (o["firstActivation"] as? JsonPrimitive)?.booleanOrNull ?: false)
+        }
+    }
+}
+
+/** Remaining time of an offer = server expiry - (server time at the last fetch + time elapsed on the phone's MONOTONIC clock since then). Changing the date on the phone changes nothing. */
+object PromoCountdown {
+    fun remainingMs(expiresAtMs: Long, serverNowMs: Long, fetchedAtElapsedMs: Long, nowElapsedMs: Long): Long =
+        (expiresAtMs - (serverNowMs + (nowElapsedMs - fetchedAtElapsedMs).coerceAtLeast(0))).coerceAtLeast(0)
+
+    data class Parts(val days: Int, val hours: Int, val minutes: Int)
+    fun parts(ms: Long): Parts { val m = ms / 60_000L; return Parts((m / (60 * 24)).toInt(), ((m / 60) % 24).toInt(), (m % 60).toInt()) }
 }

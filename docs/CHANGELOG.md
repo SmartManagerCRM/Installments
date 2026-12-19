@@ -1,5 +1,6 @@
 # Changelog (every entry is delivered to customers as an in-app update)
 
+- New customers verify their email with a one-time code before entering the demo or their business. A welcome offer (20% off for 72 hours, set from the SmartManager admin) starts when the real business trial starts, with a countdown banner on the dashboard and discounted prices at checkout.
 - Account & plan: a paid plan is now shown clearly ("Paid — thank you!", lifetime access) and the Upgrade section is hidden when there is nothing left to buy.
 - Backup & restore page simplified to the same clear sections as the Loyalty app: Automatic & cloud backup, Create backup (optional passphrase), Restore from backup; history and folder options fold away.
 - Dashboard: Sign in / Sign out button under the header (shows the signed-in e-mail; signing out never touches your data).
