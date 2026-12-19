@@ -4,7 +4,7 @@ import { handleRequest, Store, _resetForTests, b64Decode } from '../worker.js';
 
 /** D1-compatible adapter over node:sqlite so the real SQL (constraints, batches) is exercised in tests. */
 export async function sqliteD1() {
-  const sqlite = await import('node:sqlite');
+  const sqlite = process.getBuiltinModule ? process.getBuiltinModule('node:sqlite') : await import('node:sqlite'); // getBuiltinModule: bundlers (vitest) cannot resolve the experimental node:sqlite import
   const db = new sqlite.DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(fs.readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
