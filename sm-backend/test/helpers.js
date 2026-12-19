@@ -33,7 +33,7 @@ export async function world(extraEnv = {}) {
   const whsec = Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64');
   const adminToken = 'admin-token-for-tests-123456';
   const w = {
-    db, now: NOW0, mails: [], calls: [], dodo: { payments: {}, subs: {} }, publicKey: await crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']),
+    db, now: NOW0, mails: [], calls: [], discounts: [], checkouts: [], dodo: { payments: {}, subs: {} }, publicKey: await crypto.subtle.importKey('spki', spki, { name: 'ECDSA', namedCurve: 'P-256' }, true, ['verify']),
     whsec, adminToken,
     env: {
       DB: db, APP_SECRET: 'test-secret', RESEND_API_KEY: 're_test', MAIL_FROM: 'SM <no-reply@test.example>', DODO_API_KEY: 'dodo_test', DODO_WEBHOOK_SECRET: 'whsec_' + whsec, DODO_ENV: 'test',
@@ -46,7 +46,8 @@ export async function world(extraEnv = {}) {
     url = String(url);
     w.calls.push({ url, init });
     if (url.includes('api.resend.com')) { const b = JSON.parse(init.body); w.mails.push({ to: b.to[0], code: (/(\d{6})/.exec(b.text) || [])[1] }); return new Response('{}'); }
-    if (url.endsWith('/checkouts')) return new Response(JSON.stringify({ session_id: 'cks_1', checkout_url: 'https://checkout.dodopayments.com/session/cks_1' }));
+    if (url.endsWith('/discounts')) { const b = JSON.parse(init.body); const code = 'DISCOUNT' + (w.discounts.length + 1) + 'ABCDEF'; w.discounts.push({ ...b, code }); return new Response(JSON.stringify({ code, discount_id: 'dsc_' + w.discounts.length })); }
+    if (url.endsWith('/checkouts')) { w.checkouts.push(JSON.parse(init.body)); return new Response(JSON.stringify({ session_id: 'cks_' + w.checkouts.length, checkout_url: 'https://checkout.dodopayments.com/session/cks_' + w.checkouts.length })); }
     let m;
     if ((m = /\/payments\/([^/?]+)$/.exec(url))) { const p = w.dodo.payments[decodeURIComponent(m[1])]; return p ? new Response(JSON.stringify(p)) : new Response('{}', { status: 404 }); }
     if ((m = /\/subscriptions\/([^/?]+)$/.exec(url))) { const s = w.dodo.subs[decodeURIComponent(m[1])]; return s ? new Response(JSON.stringify(s)) : new Response('{}', { status: 404 }); }

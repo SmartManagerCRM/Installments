@@ -21,6 +21,8 @@
  * trial length, entitlements and the AI assistant's tool set are all per product.
  */
 
+import * as promo from './promotions.js';
+
 const enc = new TextEncoder();
 const DAY = 86_400_000;
 export const FMT = 'SMI-ENT2';
@@ -48,12 +50,12 @@ export function constantTimeEqual(a, b) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return d === 0;
 }
-const newId = (prefix) => prefix + '_' + hexOf(randomBytes(12));
+export const newId = (prefix) => prefix + '_' + hexOf(randomBytes(12));
 export const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 export const normEmail = (e) => String(e || '').trim().toLowerCase();
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
-const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra } });
-class HttpError extends Error { constructor(code, status = 400) { super(code); this.code = code; this.status = status; } }
+export const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra } });
+export class HttpError extends Error { constructor(code, status = 400) { super(code); this.code = code; this.status = status; } }
 
 function rawToDer(raw) {
   const trim = (x) => { let i = 0; while (i < x.length - 1 && x[i] === 0) i++; x = x.slice(i); return x[0] & 0x80 ? Uint8Array.from([0, ...x]) : x; };
@@ -155,8 +157,9 @@ export async function signedEntitlementFor(store, env, installation, now) {
 }
 
 // ------------------------------------------------------------------ e-mail OTP (passwordless accounts)
-const OTP_TTL = 10 * 60_000, OTP_ATTEMPTS = 5, OTP_MIN_GAP = 60_000, OTP_PER_HOUR = 5;
-async function sendMail(env, fetchFn, to, subject, text) {
+const OTP_ATTEMPTS = 5, OTP_MIN_GAP = 60_000, OTP_PER_HOUR = 5;
+const otpTtl = (env) => Math.min(Math.max(Number(env.OTP_TTL_SECONDS) || 300, 60), 1800) * 1000;
+export async function sendMail(env, fetchFn, to, subject, text) {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new HttpError('email_not_configured', 503);
   const res = await fetchFn('https://api.resend.com/emails', {
     method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
@@ -179,9 +182,9 @@ async function otpRequest(store, env, fetchFn, body, ip, now) {
   }
   const code = newCode();
   await store.run('INSERT OR REPLACE INTO otp_codes (email, code_hash, expires_at, attempts, sent_at, hour_start, hour_count) VALUES (?, ?, ?, 0, ?, ?, ?)',
-    email, await otpHash(env, email, code), now + OTP_TTL, now, hourStart, hourCount);
-  await sendMail(env, fetchFn, email, 'Your SmartManager sign-in code', `Your sign-in code is ${code}\n\nIt expires in 10 minutes. If you did not request it, ignore this e-mail.`);
-  return { sent: true, expiresInSeconds: OTP_TTL / 1000 };
+    email, await otpHash(env, email, code), now + otpTtl(env), now, hourStart, hourCount);
+  await sendMail(env, fetchFn, email, 'Your SmartManager sign-in code', `Your sign-in code is ${code}\n\nIt expires in ${Math.round(otpTtl(env) / 60_000)} minutes. If you did not request it, ignore this e-mail.`);
+  return { sent: true, expiresInSeconds: otpTtl(env) / 1000 };
 }
 
 async function otpVerify(store, env, body, now) {
@@ -194,9 +197,10 @@ async function otpVerify(store, env, body, now) {
   await store.run('DELETE FROM otp_codes WHERE email = ?', email);
   let customer = await store.customerByEmail(email);
   if (!customer) {
-    customer = { id: newId('cus'), email, email_verified: 1, created_at: now, last_login_at: now };
+    customer = { id: newId('cus'), email, email_verified: 1, created_at: now, last_login_at: now, _new: true };
     await store.run('INSERT INTO customers (id, email, email_verified, created_at, last_login_at) VALUES (?, ?, 1, ?, ?)', customer.id, email, now, now);
   } else {
+    customer._wasUnverified = !customer.email_verified;
     await store.run('UPDATE customers SET email_verified = 1, last_login_at = ? WHERE id = ?', now, customer.id);
   }
   return customer;
@@ -295,11 +299,23 @@ const asMs = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? t
 
 export const dodo = {
   name: 'dodo',
-  async createCheckout(env, fetchFn, { plan, customer, paymentRef, returnUrl }) {
+  /** Single-use percentage discount for ONE customer's checkout, restricted to the plan's product. Created server-side; the code is never shown to the app. */
+  async createDiscount(env, fetchFn, { name, bps, providerProductId, expiresAtMs }) {
+    if (!env.DODO_API_KEY) throw new HttpError('payments_not_configured', 503);
+    const res = await fetchFn(dodoBase(env) + '/discounts', {
+      method: 'POST', headers: dodoHeaders(env),
+      body: JSON.stringify({ type: 'percentage', amount: bps, name: String(name).slice(0, 80), usage_limit: 1, restricted_to: [providerProductId], expires_at: new Date(expiresAtMs).toISOString() }),
+    });
+    if (!res.ok) throw new HttpError('promotion_unavailable', 502);
+    const j = await res.json();
+    if (!j.code) throw new HttpError('promotion_unavailable', 502);
+    return { code: j.code, id: j.discount_id };
+  },
+  async createCheckout(env, fetchFn, { plan, customer, paymentRef, returnUrl, discountCode }) {
     if (!env.DODO_API_KEY) throw new HttpError('payments_not_configured', 503);
     const res = await fetchFn(dodoBase(env) + '/checkouts', {
       method: 'POST', headers: dodoHeaders(env),
-      body: JSON.stringify({ product_cart: [{ product_id: plan.provider_product_id, quantity: 1 }], customer: { email: customer.email }, return_url: returnUrl, metadata: { payment_ref: paymentRef, customer_id: customer.id, plan_id: plan.id } }),
+      body: JSON.stringify({ product_cart: [{ product_id: plan.provider_product_id, quantity: 1 }], customer: { email: customer.email }, return_url: returnUrl, ...(discountCode ? { discount_codes: [discountCode] } : {}), metadata: { payment_ref: paymentRef, customer_id: customer.id, plan_id: plan.id } }),
     });
     if (!res.ok) throw new HttpError('checkout_failed', 502);
     const j = await res.json();
@@ -316,6 +332,7 @@ export const dodo = {
     const base = { providerPaymentId: d.payment_id, providerSubscriptionId: d.subscription_id, paymentRef: md.payment_ref };
     switch (event.type) {
       case 'payment.succeeded': return { kind: 'payment_succeeded', ...base };
+      case 'payment.processing': return { kind: 'payment_processing', ...base };
       case 'payment.failed': case 'payment.cancelled': return { kind: 'payment_failed', ...base };
       case 'subscription.active': return { kind: 'subscription_active', ...base };
       case 'subscription.renewed': return { kind: 'subscription_renewed', ...base };
@@ -345,9 +362,29 @@ async function createCheckout(store, env, fetchFn, auth, body, now) {
   if (!(await store.rateHit('checkout:' + auth.customer.id, 3_600_000, 10, now))) throw new HttpError('rate_limited', 429);
   const provider = PROVIDERS[plan.provider]; if (!provider) throw new HttpError('payments_not_configured', 503);
   const ref = newId('pay');
-  await store.run('INSERT INTO payments (id, customer_id, plan_id, provider, status, created_at, updated_at) VALUES (?, ?, ?, ?, \'pending\', ?, ?)', ref, auth.customer.id, plan.id, provider.name, now, now);
+  // Promotional price: decided ONLY here, from the authenticated customer's own offer and the authoritative plan price. Nothing in [body] can change it
+  // (the app may only say `promotion: false` to pay the regular price on purpose).
+  const deal = body.promotion === false ? null : await promo.offerForCheckout(store, auth.customer.id, plan, now);
+  await store.run('INSERT INTO payments (id, customer_id, plan_id, provider, status, created_at, updated_at, list_price_minor, expected_minor, promotion_entitlement_id) VALUES (?, ?, ?, ?, \'pending\', ?, ?, ?, ?, ?)',
+    ref, auth.customer.id, plan.id, provider.name, now, now, deal ? deal.q.listMinor : null, deal ? deal.q.finalMinor : null, deal ? deal.offer.id : null);
   try {
-    const { sessionId, checkoutUrl } = await provider.createCheckout(env, fetchFn, { plan, customer: auth.customer, paymentRef: ref, returnUrl: `${env.PUBLIC_URL || ''}/return?ref=${ref}` });
+    const attempt = async (code) => provider.createCheckout(env, fetchFn, { plan, customer: auth.customer, paymentRef: ref, returnUrl: `${env.PUBLIC_URL || ''}/return?ref=${ref}`, discountCode: code });
+    let code = null, codeExpires = null, res;
+    if (deal) {
+      const reuse = await promo.reusableDiscount(store, deal.offer.id, plan.id, now);
+      const fresh = async () => {
+        codeExpires = promo.discountExpiry(deal.offer, now);
+        return (await provider.createDiscount(env, fetchFn, { name: `${deal.offer.promotion_name} - ${auth.customer.id}`, bps: deal.q.bps, providerProductId: plan.provider_product_id, expiresAtMs: codeExpires })).code;
+      };
+      if (reuse) { code = reuse.discount_code; codeExpires = reuse.discount_expires; try { res = await attempt(code); } catch { code = null; } }
+      if (!res) { code = await fresh(); res = await attempt(code); }
+      await store.batch([
+        store.q('UPDATE payments SET provider_session_id = ?, updated_at = ? WHERE id = ?', res.sessionId || null, now, ref),
+        promo.checkoutRecord(store, { offer: deal.offer, q: deal.q, plan, paymentId: ref, discountCode: code, discountExpires: codeExpires }, now),
+      ]);
+      return { paymentRef: ref, checkoutUrl: res.checkoutUrl, promotion: { listPriceMinor: deal.q.listMinor, discountMinor: deal.q.discountMinor, finalPriceMinor: deal.q.finalMinor, currency: deal.q.currency } };
+    }
+    const { sessionId, checkoutUrl } = await attempt(null);
     await store.run('UPDATE payments SET provider_session_id = ?, updated_at = ? WHERE id = ?', sessionId || null, now, ref);
     return { paymentRef: ref, checkoutUrl };
   } catch (e) {
@@ -364,13 +401,21 @@ async function applyProviderEvent(store, env, fetchFn, provider, event, now) {
   if (n.kind === 'ignored') return 'ignored';
 
   if (n.kind === 'payment_failed') {
-    if (n.paymentRef) await store.run('UPDATE payments SET status = \'failed\', updated_at = ? WHERE id = ? AND status = \'pending\'', now, n.paymentRef);
+    if (n.paymentRef) {
+      await store.run('UPDATE payments SET status = \'failed\', updated_at = ? WHERE id = ? AND status = \'pending\'', now, n.paymentRef);
+      await promo.markCheckout(store, n.paymentRef, 'failed', now); // a failed payment never consumes the customer's offer
+    }
     return 'payment_failed';
+  }
+  if (n.kind === 'payment_processing') {
+    if (n.paymentRef) await promo.markCheckout(store, n.paymentRef, 'pending', now);
+    return 'processing';
   }
 
   if (n.kind === 'refund') {
     const pay = n.providerPaymentId ? await store.first('SELECT * FROM payments WHERE provider_payment_id = ?', n.providerPaymentId) : null;
     if (!pay) return 'unknown_payment';
+    await promo.markRefund(store, pay.id);
     await store.batch([
       store.q('UPDATE payments SET status = \'refunded\', updated_at = ? WHERE id = ?', now, pay.id),
       store.q('UPDATE entitlements SET status = \'revoked\', updated_at = ? WHERE payment_id = ? AND status = \'active\'', now, pay.id),
@@ -391,6 +436,9 @@ async function applyProviderEvent(store, env, fetchFn, provider, event, now) {
     if (pay.status === 'succeeded' && subId) return applyProviderEvent(store, env, fetchFn, provider, { ...event, type: 'subscription.renewed', data: { ...event.data, subscription_id: subId } }, now);
     if (pay.status === 'succeeded') return 'duplicate';
     const plan = await store.plan(pay.plan_id);
+    // Promotional payment: the amount Dodo actually charged must match what the server computed (a tampered or undiscounted-then-edited payment never activates).
+    const paid = promo.checkPaidAmount(pay, verified, plan);
+    if (!paid.ok) { await promo.markCheckout(store, pay.id, 'failed', now); return paid.reason; }
     let expires = null;
     if (plan.type === 'fixed') expires = now + (plan.duration_days || 30) * DAY;
     else if (plan.type === 'monthly' || plan.type === 'annual') {
@@ -402,6 +450,7 @@ async function applyProviderEvent(store, env, fetchFn, provider, event, now) {
       store.q('UPDATE payments SET status = \'succeeded\', provider_payment_id = ?, provider_subscription_id = ?, amount_minor = ?, currency = ?, updated_at = ? WHERE id = ?', n.providerPaymentId, subId, verified.amountMinor, verified.currency, now, pay.id),
       store.q('INSERT OR IGNORE INTO entitlements (id, customer_id, product_id, plan_id, type, status, starts_at, expires_at, grace_days, source, payment_id, provider_subscription_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, \'active\', ?, ?, ?, \'payment\', ?, ?, ?, ?)',
         entId, pay.customer_id, plan.product_id, plan.id, plan.type === 'lifetime' ? 'lifetime' : plan.type, now, expires, plan.type === 'monthly' || plan.type === 'annual' ? graceDays : 0, pay.id, subId, now, now),
+      ...promo.redemptionStatements(store, pay, plan, verified, provider.name, n.providerPaymentId, now), // marks the offer REDEEMED in the same transaction
     ]);
     return 'entitlement_created';
   }
@@ -443,10 +492,12 @@ async function adminAuth(request, store, env, ip, now) {
     for (const [id, expected] of Object.entries(admins)) if (constantTimeEqual(h, String(expected).toLowerCase())) return id;
     // Read-only token for the corporate website's admin dashboard (can only read the user list and statistics).
     if (env.WEBSITE_READ_TOKEN_HASH && constantTimeEqual(h, String(env.WEBSITE_READ_TOKEN_HASH).toLowerCase())) return 'website';
+    // Token of the corporate website's Marketing > Promotions & Discounts pages: can manage promotions and nothing else.
+    if (env.WEBSITE_PROMO_TOKEN_HASH && constantTimeEqual(h, String(env.WEBSITE_PROMO_TOKEN_HASH).toLowerCase())) return 'website-promotions';
   }
   throw new HttpError('unauthorized', 401);
 }
-const clip = (s, n) => String(s ?? '').slice(0, n);
+export const clip = (s, n) => String(s ?? '').slice(0, n);
 const entView = (e) => ({ id: e.id, productId: e.product_id, planId: e.plan_id, type: e.type, status: e.status, startsAt: e.starts_at, expiresAt: e.expires_at, graceDays: e.grace_days, source: e.source, paymentId: e.payment_id });
 const log = (store, adminId, action, { customerId = null, productId = null, entitlementId = null, prev = null, next = null, note = '' }, now) =>
   store.q('INSERT INTO admin_actions (admin_id, action, customer_id, product_id, entitlement_id, previous_json, new_json, note, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -469,6 +520,9 @@ async function routeAdmin(request, url, store, env, ip, now) {
   const adminId = await adminAuth(request, store, env, ip, now);
   const path = url.pathname.replace(/^\/admin\/api/, '');
   const method = request.method;
+  const promoPath = path === '/promotions' || path.startsWith('/promotions/') || path.startsWith('/promotion-entitlements/');
+  if (adminId === 'website-promotions' && !promoPath) throw new HttpError('forbidden', 403);
+  if (promoPath) return promo.routeAdminPromotions(request, url, path, store, adminId, log, now);
   if (adminId === 'website' && !(method === 'GET' && ['/users', '/stats', '/products', '/customers', '/payments'].includes(path))) throw new HttpError('forbidden', 403);
   if (method === 'GET' && path === '/search') {
     const q = clip(url.searchParams.get('q'), 100).trim().toLowerCase();
@@ -877,7 +931,15 @@ async function route(request, env, deps = {}) {
     if (method === 'POST' && p === '/v1/auth/otp/request') return json(await otpRequest(store, env, fetchFn, await readJson(request), ip, now));
     if (method === 'POST' && p === '/v1/auth/otp/verify') {
       const body = await readJson(request);
-      const customer = await otpVerify(store, env, body, now);
+      let customer = await otpVerify(store, env, body, now);
+      const cc = String(request.headers.get('cf-ipcountry') || '').toUpperCase();
+      const lang = ['ar', 'fr', 'en'].includes(body.language) ? body.language : null;
+      const optin = typeof body.marketingOptIn === 'boolean' ? (body.marketingOptIn ? 1 : 0) : null; // promotional e-mails only with explicit consent
+      await store.run('UPDATE customers SET country = COALESCE(country, ?), lang = COALESCE(?, lang), marketing_optin = COALESCE(?, marketing_optin) WHERE id = ?', /^[A-Z]{2}$/.test(cc) && cc !== 'XX' && cc !== 'T1' ? cc : null, lang, optin, customer.id);
+      const flags = { isNew: customer._new, wasUnverified: customer._wasUnverified };
+      customer = await store.customerById(customer.id);
+      if (flags.isNew) await promo.grantForTrigger(store, customer, 'registration', now);
+      if (flags.isNew || flags.wasUnverified) await promo.grantForTrigger(store, customer, 'email_verified', now);
       let inst = null;
       if (body.installationId) {
         const cand = await store.installation(String(body.installationId));
@@ -898,6 +960,33 @@ async function route(request, env, deps = {}) {
       const a = await authenticate(request, store, env, now);
       const d = await customerDetail(store, a.customer.id, now);
       return json({ account: d.customer, entitlements: d.entitlements, installations: d.installations.map((i) => ({ id: i.id, platform: i.platform, lastSeen: i.last_seen })), payments: d.payments.map((x) => ({ id: x.id, status: x.status, createdAt: x.created_at })) });
+    }
+    if (method === 'GET' && p === '/v1/promotions/status') {
+      const a = await authenticate(request, store, env, now);
+      const productId = String(url.searchParams.get('productId') || env.DEFAULT_PRODUCT_ID || 'smartmanager.installments');
+      await promo.expireDue(store, now);
+      return json(await promo.promotionStatus(store, a.customer, productId, now));
+    }
+    if (method === 'POST' && p === '/v1/promotions/activate') {
+      // The customer's real business just started its trial: the welcome offer countdown starts now (server time), once per account.
+      const a = await authenticate(request, store, env, now);
+      const body = await readJson(request);
+      const productId = String(body.productId || env.DEFAULT_PRODUCT_ID || 'smartmanager.installments');
+      if (!(await store.product(productId))) throw new HttpError('unknown_product', 404);
+      if (!(await store.rateHit('promo-activate:' + a.customer.id, 3_600_000, 30, now))) throw new HttpError('rate_limited', 429);
+      const cc = String(request.headers.get('cf-ipcountry') || '').toUpperCase();
+      if (/^[A-Z]{2}$/.test(cc) && cc !== 'XX' && cc !== 'T1' && !a.customer.country) { await store.run('UPDATE customers SET country = ? WHERE id = ?', cc, a.customer.id); a.customer.country = cc; }
+      const r = await promo.activateBusiness(store, a.customer, productId, body.installationId, now);
+      await promo.expireDue(store, now);
+      return json({ ...(await promo.promotionStatus(store, a.customer, productId, now)), firstActivation: r.firstActivation });
+    }
+    if (method === 'POST' && p === '/v1/account/preferences') {
+      const a = await authenticate(request, store, env, now);
+      const body = await readJson(request);
+      const lang = ['ar', 'fr', 'en'].includes(body.language) ? body.language : null;
+      const optin = typeof body.marketingOptIn === 'boolean' ? (body.marketingOptIn ? 1 : 0) : null;
+      await store.run('UPDATE customers SET lang = COALESCE(?, lang), marketing_optin = COALESCE(?, marketing_optin) WHERE id = ?', lang, optin, a.customer.id);
+      return json({ ok: true });
     }
     if (method === 'POST' && p === '/v1/checkout') return json(await createCheckout(store, env, fetchFn, await authenticate(request, store, env, now), await readJson(request), now));
     if (method === 'GET' && (m = /^\/v1\/payments\/([\w-]+)$/.exec(p))) {
@@ -923,4 +1012,8 @@ async function route(request, env, deps = {}) {
   }
 }
 
-export default { fetch: (request, env) => handleRequest(request, env) };
+export default {
+  fetch: (request, env) => handleRequest(request, env),
+  // Cron (every 30 minutes): expires offers and sends the 48h / 24h / 6h reminders to customers who opted in.
+  scheduled: (event, env, ctx) => ctx.waitUntil(promo.runPromotionCron(new Store(env.DB), env, (to, subject, text) => sendMail(env, fetch, to, subject, text), Date.now())),
+};
