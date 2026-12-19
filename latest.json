@@ -1,0 +1,8 @@
+{
+  "versionCode": 218,
+  "versionName": "1.0.118",
+  "sha256": "20e7378ddc86843d8602c53d38274f1fadb9875d1e4e0738ad65a6cf8009e919",
+  "sizeBytes": 2457630,
+  "notes": "New customers now verify their email with a one-time code before they can explore the demo or start their business, then choose Explore demo or Start my business. When the real business trial starts, a welcome offer (set centrally from the SmartManager admin, initially 20% off for 72 hours) starts counting on the server: a welcome screen, a countdown banner on the dashboard and the discounted price on the Upgrade button. Existing customers are not asked to register again, and the seven-day trial",
+  "apkUrl": "https://github.com/SmartManagerCRM/Installments/raw/ci-release/SmartManager-Installments.apk"
+}
