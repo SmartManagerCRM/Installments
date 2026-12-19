@@ -70,7 +70,7 @@ fun remainingText(ms: Long): String {
     return when {
         p.days > 0 -> stringResource(R.string.promo_days_hours, plural(R.plurals.promo_days, p.days), plural(R.plurals.promo_hours, p.hours))
         p.hours > 0 -> stringResource(R.string.promo_hours_minutes, plural(R.plurals.promo_hours, p.hours), plural(R.plurals.promo_minutes, p.minutes))
-        else -> plural(R.plurals.promo_minutes, p.minutes.coerceAtLeast(1)))
+        else -> plural(R.plurals.promo_minutes, p.minutes.coerceAtLeast(1))
     }
 }
 
