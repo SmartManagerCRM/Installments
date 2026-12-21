@@ -163,10 +163,29 @@ export async function sendMail(env, fetchFn, to, subject, text) {
   if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new HttpError('email_not_configured', 503);
   const res = await fetchFn('https://api.resend.com/emails', {
     method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ from: env.MAIL_FROM, to: [to], subject, text }),
+    body: JSON.stringify({ from: env.MAIL_FROM, to: Array.isArray(to) ? to : [to], subject, text }),
   });
   if (!res.ok) throw new HttpError('email_send_failed', 502);
 }
+/**
+ * Owner notifications ("someone registered", "someone paid"). Recipients come from ADMIN_NOTIFY_EMAILS (comma separated; nothing is sent when unset).
+ * Best effort by design: a mail problem must never fail a sign-in or a payment webhook (the provider would retry a paid event forever).
+ */
+export async function notifyAdmins(env, fetchFn, subject, lines) {
+  try {
+    const to = String(env.ADMIN_NOTIFY_EMAILS || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter((x) => EMAIL_RE.test(x));
+    if (!to.length) return false;
+    const text = lines.filter(Boolean).join('\n');
+    await sendMail(env, fetchFn, [...new Set(to)], 'SmartManager alert: ' + subject, text);
+    return true;
+  } catch (e) {
+    console.error('admin notification failed', e && e.code ? e.code : 'error');
+    return false;
+  }
+}
+const money = (minor, cur) => (minor == null ? 'n/a' : `${(minor / 100).toFixed(2)} ${cur || ''}`.trim());
+const stamp = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+
 const newCode = () => String(new DataView(randomBytes(4).buffer).getUint32(0) % 1_000_000).padStart(6, '0');
 const otpHash = (env, email, code) => sha256Hex(`${env.APP_SECRET}|otp|${email}|${code}`);
 
@@ -451,6 +470,15 @@ async function applyProviderEvent(store, env, fetchFn, provider, event, now) {
       store.q('INSERT OR IGNORE INTO entitlements (id, customer_id, product_id, plan_id, type, status, starts_at, expires_at, grace_days, source, payment_id, provider_subscription_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, \'active\', ?, ?, ?, \'payment\', ?, ?, ?, ?)',
         entId, pay.customer_id, plan.product_id, plan.id, plan.type === 'lifetime' ? 'lifetime' : plan.type, now, expires, plan.type === 'monthly' || plan.type === 'annual' ? graceDays : 0, pay.id, subId, now, now),
       ...promo.redemptionStatements(store, pay, plan, verified, provider.name, n.providerPaymentId, now), // marks the offer REDEEMED in the same transaction
+    ]);
+    const buyer = await store.customerById(pay.customer_id);
+    const product = await store.product(plan.product_id);
+    await notifyAdmins(env, fetchFn, `new paid customer: ${buyer ? buyer.email : pay.customer_id}`, [
+      'A customer has paid and the license was activated.', '',
+      `Email: ${buyer ? buyer.email : pay.customer_id}`, `Product: ${product ? product.name : plan.product_id}`, `Plan: ${plan.name} (${plan.type})`,
+      `Amount paid: ${money(verified.amountMinor, verified.currency)}`,
+      pay.promotion_entitlement_id ? `Promotion used: yes (regular price ${money(pay.list_price_minor, plan.currency)}, discount ${money(pay.list_price_minor - pay.expected_minor, plan.currency)})` : 'Promotion used: no',
+      `Country: ${(buyer && buyer.country) || 'unknown'}`, `Payment: ${n.providerPaymentId}`, `When: ${stamp(now)}`,
     ]);
     return 'entitlement_created';
   }
@@ -938,7 +966,16 @@ async function route(request, env, deps = {}) {
       await store.run('UPDATE customers SET country = COALESCE(country, ?), lang = COALESCE(?, lang), marketing_optin = COALESCE(?, marketing_optin) WHERE id = ?', /^[A-Z]{2}$/.test(cc) && cc !== 'XX' && cc !== 'T1' ? cc : null, lang, optin, customer.id);
       const flags = { isNew: customer._new, wasUnverified: customer._wasUnverified };
       customer = await store.customerById(customer.id);
-      if (flags.isNew) await promo.grantForTrigger(store, customer, 'registration', now);
+      if (flags.isNew) {
+        await promo.grantForTrigger(store, customer, 'registration', now);
+        const prod = body.installationId ? await store.installation(String(body.installationId)) : null;
+        await notifyAdmins(env, fetchFn, `new registration: ${customer.email}`, [
+          'A new customer has registered (email verified).', '',
+          `Email: ${customer.email}`, `Product: ${prod ? prod.product_id : 'not chosen yet (first-launch verification)'}`,
+          `Country: ${customer.country || 'unknown'}`, `Language: ${customer.lang || 'unknown'}`, `Promotional e-mails allowed: ${customer.marketing_optin ? 'yes' : 'no'}`,
+          `When: ${stamp(now)}`,
+        ]);
+      }
       if (flags.isNew || flags.wasUnverified) await promo.grantForTrigger(store, customer, 'email_verified', now);
       let inst = null;
       if (body.installationId) {
