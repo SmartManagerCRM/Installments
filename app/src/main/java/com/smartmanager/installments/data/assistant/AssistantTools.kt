@@ -74,9 +74,63 @@ class AssistantTools(private val db: AppDatabase, private val clock: AppClock) :
             "get_collections" -> collections(load(), str("from"), str("to"))
             "get_contract" -> contract(load(), str("number"))
             "top_debtors" -> topDebtors(load(), int("limit", 10, 30))
+            "classify_customer" -> classify(load(), str("customer_id"), str("query"))
+            "list_customers_by_risk" -> byRisk(load(), str("level"), int("limit", 15, 40))
             else -> buildJsonObject { put("error", "unknown tool") }
         }
         out.toString().take(11_000)
+    }
+
+    private val riskService = com.smartmanager.installments.data.risk.CustomerRiskService(db, clock)
+
+    private fun riskJson(s: Snap, r: com.smartmanager.installments.data.risk.RiskResult): JsonObject {
+        val k = r.risk; val m = k.metrics
+        return buildJsonObject {
+            put("customer_id", r.customerId); put("name", s.customers[r.customerId]?.fullName ?: "?")
+            put("risk_level", k.level.name); put("risk_score_0_to_100", k.score)
+            if (k.limitedHistory) put("note", "limited payment history, the class may change as more payments are recorded")
+            put("installments_due_so_far", m.dueCount); put("paid_on_time", m.paidOnTime); put("paid_late", m.paidLate)
+            put("average_days_late_when_late", Math.round(m.avgDaysLate).toInt())
+            put("overdue_installments_now", m.overdueCount); put("longest_overdue_days", m.maxDaysOverdue)
+            put("installments_paid_in_parts", m.partialCount); put("broken_promises", m.brokenPromises); put("kept_promises", m.keptPromises)
+            put("completed_contracts", m.completedContracts)
+            put("outstanding", perCurrency(r.outstandingMinor)); put("overdue", perCurrency(r.overdueMinor))
+            put("reasons", buildJsonArray { k.factors.filter { it.points != 0 }.sortedByDescending { it.points }.forEach { f ->
+                add(JsonPrimitive((if (f.points > 0) "raises risk: " else "lowers risk: ") + f.reason.name.lowercase().replace('_', ' ') + " (" + f.a + (if (f.b != 0L) "/" + f.b else "") + ")"))
+            } })
+        }
+    }
+
+    private fun classify(s: Snap, id: String, query: String): JsonElement = runBlocking {
+        val all = riskService.computeAll()
+        val cid = when {
+            id.isNotBlank() && s.customers.containsKey(id) -> id
+            else -> { val n = (query.ifBlank { id }).lowercase(); s.customers.values.filter { n.isNotEmpty() && (it.fullName.lowercase().contains(n) || it.phone.contains(n)) }.let { if (it.size == 1) it.first().id else null } }
+        }
+        if (cid == null) {
+            val n = (query.ifBlank { id }).lowercase()
+            val hits = s.customers.values.filter { n.isNotEmpty() && it.fullName.lowercase().contains(n) }.take(8)
+            return@runBlocking buildJsonObject {
+                put("error", if (hits.isEmpty()) "customer not found" else "several customers match, ask which one")
+                if (hits.isNotEmpty()) put("matches", buildJsonArray { hits.forEach { add(buildJsonObject { put("customer_id", it.id); put("name", it.fullName) }) } })
+            }
+        }
+        val r = all[cid] ?: return@runBlocking buildJsonObject { put("name", s.customers[cid]?.fullName ?: "?"); put("risk_level", "LOW"); put("note", "no contracts or payment history yet, so no risk can be assessed") }
+        riskJson(s, r)
+    }
+
+    private fun byRisk(s: Snap, level: String, limit: Int): JsonElement = runBlocking {
+        val want = level.uppercase().takeIf { it in setOf("LOW", "MEDIUM", "HIGH") }
+        val all = riskService.computeAll().values.filter { s.customers[it.customerId]?.status == Status.ACTIVE }
+        val counts = all.groupingBy { it.risk.level.name }.eachCount()
+        val rows = all.filter { want == null || it.risk.level.name == want }.sortedByDescending { it.risk.score }
+        buildJsonObject {
+            put("count_low", counts["LOW"] ?: 0); put("count_medium", counts["MEDIUM"] ?: 0); put("count_high", counts["HIGH"] ?: 0)
+            put("rows", buildJsonArray { rows.take(limit).forEach { r ->
+                add(buildJsonObject { put("customer_id", r.customerId); put("name", s.customers[r.customerId]?.fullName ?: "?"); put("risk_level", r.risk.level.name); put("score", r.risk.score); put("overdue", perCurrency(r.overdueMinor)); put("outstanding", perCurrency(r.outstandingMinor)) })
+            } })
+            if (rows.size > limit) put("note", "only the first $limit of ${rows.size} are shown (highest risk first)")
+        }
     }
 
     private fun overdueOf(s: Snap) = s.live.filter { it.dueDate < s.today && s.outstanding(it) > 0 }

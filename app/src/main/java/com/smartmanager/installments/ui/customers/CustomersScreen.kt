@@ -84,6 +84,7 @@ fun CustomersScreen(wide: Boolean, onOpenCustomer: (String) -> Unit, onAdd: () -
     val q by vm.query.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
     val items = vm.paged.collectAsLazyPagingItems()
+    val riskMap = com.smartmanager.installments.ui.risk.rememberRisk()
     val fmt = LocalFmt.current
     val readOnly = LocalReadOnly.current
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -111,6 +112,7 @@ fun CustomersScreen(wide: Boolean, onOpenCustomer: (String) -> Unit, onAdd: () -
                                     Column(Modifier.weight(1f)) {
                                         Text(r.fullName, style = MaterialTheme.typography.titleSmall, maxLines = 1)
                                         Text(r.phone, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+                                        riskMap[r.id]?.let { x -> Box(Modifier.padding(top = 4.dp)) { com.smartmanager.installments.ui.risk.RiskChip(x.risk.level) } }
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         if (r.outstandingMinor > 0) Text(fmt.shown(r.outstandingMinor), fontWeight = FontWeight.Bold, color = Brand.Navy)

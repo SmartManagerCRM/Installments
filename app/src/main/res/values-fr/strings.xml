@@ -670,4 +670,21 @@
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>
     </plurals>
+    <string name="risk_low">Risque faible</string>
+    <string name="risk_medium">Risque moyen</string>
+    <string name="risk_high">Risque élevé</string>
+    <string name="risk_title">Risque de paiement</string>
+    <string name="risk_score">Score de risque : %1$d / 100 (0 = le plus sûr)</string>
+    <string name="risk_limited">Historique de paiement encore limité : cette classe peut changer avec les prochains paiements.</string>
+    <string name="risk_how">Estimé d\'après l\'historique de paiement du client (retards, jours d\'impayé, promesses non tenues, paiements partiels). C\'est une indication, la décision vous appartient.</string>
+    <string name="risk_summary_title">Risque clients</string>
+    <string name="risk_f_overdue">%2$d échéance(s) impayée(s) en retard, la plus ancienne de %1$d jours</string>
+    <string name="risk_f_multiple">%1$d échéances en retard en même temps</string>
+    <string name="risk_f_late">%1$d échéances payées sur %2$d l\'ont été en retard</string>
+    <string name="risk_f_delay">Les paiements en retard arrivent en moyenne %1$d jours après l\'échéance</string>
+    <string name="risk_f_partial">%1$d échéance(s) payée(s) en plusieurs fois</string>
+    <string name="risk_f_broken">%1$d promesse(s) de paiement non tenue(s) (%2$d tenue(s))</string>
+    <string name="risk_f_ontime">%1$d échéances sur %2$d payées à temps</string>
+    <string name="risk_f_completed">%1$d contrat(s) entièrement payé(s)</string>
+    <string name="risk_f_none">Aucune échéance n\'est encore arrivée : pas d\'historique de paiement à évaluer.</string>
 </resources>

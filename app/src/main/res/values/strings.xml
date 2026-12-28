@@ -670,4 +670,21 @@
         <item quantity="one">%d minute</item>
         <item quantity="other">%d minutes</item>
     </plurals>
+    <string name="risk_low">Low risk</string>
+    <string name="risk_medium">Medium risk</string>
+    <string name="risk_high">High risk</string>
+    <string name="risk_title">Payment risk</string>
+    <string name="risk_score">Risk score: %1$d / 100 (0 = safest)</string>
+    <string name="risk_limited">Limited payment history so far: this class may change as more payments are recorded.</string>
+    <string name="risk_how">Estimated from this customer\'s payment history (on-time vs late payments, overdue days, broken promises, partial payments). It is a guide, the decision is yours.</string>
+    <string name="risk_summary_title">Customer risk</string>
+    <string name="risk_f_overdue">%2$d unpaid installment(s) past due, the oldest %1$d days late</string>
+    <string name="risk_f_multiple">%1$d installments overdue at the same time</string>
+    <string name="risk_f_late">%1$d of %2$d paid installments were paid late</string>
+    <string name="risk_f_delay">Late payments arrive %1$d days after the due date on average</string>
+    <string name="risk_f_partial">%1$d installment(s) paid in parts</string>
+    <string name="risk_f_broken">%1$d broken promise(s) to pay (%2$d kept)</string>
+    <string name="risk_f_ontime">%1$d of %2$d installments paid on time</string>
+    <string name="risk_f_completed">%1$d contract(s) fully paid</string>
+    <string name="risk_f_none">No installment has fallen due yet, so there is no payment history to judge.</string>
 </resources>

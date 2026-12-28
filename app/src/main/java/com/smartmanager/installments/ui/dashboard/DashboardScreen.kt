@@ -203,6 +203,8 @@ fun DashboardScreen(
                 }
             }
 
+            com.smartmanager.installments.ui.risk.RiskSummaryCard(onCustomersList)
+
             // Recent overdue customers
             SMCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(vertical = 8.dp)) {

@@ -96,6 +96,7 @@ private fun statusText(s: AccessUi): String {
 fun AccountPlanSection(access: AccessRuntime) {
     val s by access.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    val signOutDest = com.smartmanager.installments.ui.components.LocalContainer.current.session
     var email by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     // Opening this screen asks the server for the latest license status (silent), so a license activated for this e-mail shows at once.
@@ -119,7 +120,7 @@ fun AccountPlanSection(access: AccessRuntime) {
         SettingsCard(stringResource(R.string.acc_account)) {
         if (s.email != null) {
             Text(stringResource(R.string.acc_signed_in_as, s.email!!))
-            SecondaryButton(stringResource(R.string.acc_sign_out), { access.signOut() }, enabled = !s.busy)
+            SecondaryButton(stringResource(R.string.acc_sign_out), { access.signOut { signOutDest?.signedOut() } }, enabled = !s.busy)
             Text(stringResource(R.string.acc_signout_keeps_data), color = Brand.Muted)
         } else {
             Text(stringResource(R.string.acc_optional))
@@ -253,6 +254,6 @@ fun AccountStrip(onSignIn: () -> Unit) {
     }
     if (confirm && access != null) com.smartmanager.installments.ui.components.ConfirmDialog(
         stringResource(R.string.acc_sign_out), stringResource(R.string.acc_signout_keeps_data), stringResource(R.string.acc_sign_out),
-        onConfirm = { confirm = false; access.signOut() }, onDismiss = { confirm = false },
+        onConfirm = { confirm = false; access.signOut { c.session?.signedOut() } }, onDismiss = { confirm = false },
     )
 }

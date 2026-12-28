@@ -47,6 +47,8 @@ class DemoSession(
     suspend fun resolveInitial() {
         if (_mode.value != EntryMode.LOADING) return
         _mode.value = when {
+            // Signed out on purpose: always back to the first screen (the business data stays on the phone; signing in again brings it back).
+            prefs.getBoolean(K_OUT, false) -> if (gateRequired() && verified()) EntryMode.CHOOSE else EntryMode.WELCOME
             prefs.getBoolean(K_DEMO, false) -> EntryMode.DEMO
             prefs.getBoolean(K_REAL, false) -> EntryMode.REAL
             existingUser() -> { prefs.edit().putBoolean(K_REAL, true).apply(); EntryMode.REAL }
@@ -77,8 +79,15 @@ class DemoSession(
     fun emailVerified() { target = null; _mode.value = EntryMode.CHOOSE }
     fun backToWelcome() { target = null; _mode.value = EntryMode.WELCOME }
 
-    fun chooseReal() { prefs.edit().putBoolean(K_REAL, true).putBoolean(K_DEMO, false).apply(); _mode.value = EntryMode.REAL }
-    fun chooseDemo() { _error.value = false; prefs.edit().putBoolean(K_DEMO, true).apply(); _mode.value = EntryMode.DEMO }
+    fun chooseReal() { prefs.edit().putBoolean(K_REAL, true).putBoolean(K_DEMO, false).putBoolean(K_OUT, false).apply(); _mode.value = EntryMode.REAL }
+    fun chooseDemo() { _error.value = false; prefs.edit().putBoolean(K_DEMO, true).putBoolean(K_OUT, false).apply(); _mode.value = EntryMode.DEMO }
+
+    /** The owner signed out: leave the app and show the first (welcome) screen, now and on every later start until they sign in again. Nothing is deleted. */
+    fun signedOut() {
+        target = null
+        prefs.edit().putBoolean(K_REAL, false).putBoolean(K_DEMO, false).putBoolean(K_OUT, true).apply()
+        _mode.value = EntryMode.WELCOME
+    }
     fun exitToWelcome() { prefs.edit().putBoolean(K_DEMO, false).apply(); _mode.value = EntryMode.WELCOME }
 
     /** Opens (and, the first time, fills) the demo shop. Safe to call repeatedly. */
@@ -117,5 +126,5 @@ class DemoSession(
         prepareDemo()
     }
 
-    private companion object { const val K_DEMO = "demo"; const val K_REAL = "real" }
+    private companion object { const val K_DEMO = "demo"; const val K_REAL = "real"; const val K_OUT = "signed_out" }
 }

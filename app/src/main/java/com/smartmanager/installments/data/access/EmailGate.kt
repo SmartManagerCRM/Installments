@@ -28,10 +28,16 @@ class EmailGate(
     private val elapsed: () -> Long = { android.os.SystemClock.elapsedRealtime() },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
-    private val _state = MutableStateFlow(GateUi(verified = isVerified()))
+    private val _state = MutableStateFlow(GateUi(verified = !secrets.get(AccessKeys.TOKEN).isNullOrEmpty()))
     val state: StateFlow<GateUi> = _state.asStateFlow()
 
-    fun isVerified(): Boolean = !secrets.get(AccessKeys.TOKEN).isNullOrEmpty()
+    /** Reads the stored session (and keeps the screen state in step with it: after signing out, no stale "verified" or code-sent state is left over). */
+    fun isVerified(): Boolean {
+        val v = !secrets.get(AccessKeys.TOKEN).isNullOrEmpty()
+        val s = _state.value
+        if (v != s.verified || (!v && (s.codeSent || s.error != null))) _state.value = s.copy(verified = v, codeSent = if (v) s.codeSent else false, error = null)
+        return v
+    }
 
     private fun fail(e: AccessApiError) = when (e) {
         AccessApiError.BAD_EMAIL -> GateError.BAD_EMAIL

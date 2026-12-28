@@ -233,11 +233,13 @@ class AccessRuntime(
 
     fun cancelCode() { _state.value = _state.value.copy(codeSent = false) }
 
-    fun signOut() = scope.launch {
+    /** Signs out of the account. [after] runs once the session is cleared (the UI uses it to go back to the first screen). Business data is never touched. */
+    fun signOut(after: () -> Unit = {}) = scope.launch {
         secrets.get(K_TOKEN)?.let { api.signOut(it) }
         secrets.put(K_TOKEN, ""); secrets.put(K_EMAIL, ""); secrets.put(AccessKeys.LINKED, ""); secrets.put(AccessKeys.PROMO_ACTIVATED, "")
         _promo.value = PromoUi()
         recompute(); say(AccessMessage.SIGNED_OUT)
+        after()
     }
 
     private fun token(): String? = secrets.get(K_TOKEN)?.takeIf { it.isNotEmpty() }

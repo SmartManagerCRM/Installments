@@ -32,6 +32,13 @@ import com.smartmanager.installments.util.TodayTicker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import com.smartmanager.installments.data.risk.RiskResult
 
 /** Manual dependency container (no DI framework needed for an app this size). Tests build their own with fakes. */
 class AppContainer(
@@ -87,16 +94,17 @@ class AppContainer(
         BackupManager(context, backup, backupSecrets, clock, BackupHistory(File(context.filesDir, if (demoMode) "backup-history-demo.json" else "backup-history.json")), LocalDestination.create(context))
     }
     val demo = DemoData(db, ledger, clock)
-    /** First-launch e-mail verification (OTP). Null where no backend is built in (debug, tests, Play edition) and in the demo: then there is nothing to verify against. */
-    val emailGate: com.smartmanager.installments.data.access.EmailGate? by lazy {
-        if (demoMode || edition != null) null
-        else AccessFactory.createApi(context)?.let { com.smartmanager.installments.data.access.EmailGate(it, secrets, { com.smartmanager.installments.util.AppLanguage.current() }) }
-    }
-    /** First-launch welcome / demo / real switch. Only the real container has one. */
-    val session: com.smartmanager.installments.data.demo.DemoSession? =
-        if (demoMode) null else com.smartmanager.installments.data.demo.DemoSession(context, db, clock, gateRequired = { emailGate != null }, verified = { emailGate?.isVerified() == true }) { demoDb ->
-            AppContainer(context, demoDb, clock, com.smartmanager.installments.data.repo.InMemorySecretStore(), keyRing, demoMode = true)
-        }
+    /** Customer risk analysis (Low / Medium / High) from payment history. */
+    val riskService = com.smartmanager.installments.data.risk.CustomerRiskService(db, clock)
+    /**
+     * Live risk classes of every customer. Re-computed when the schedule, payments or promises change (the dashboard-balance query and the
+     * open-promises query re-emit on exactly those tables); only runs while a screen is showing it.
+     */
+    val risk: StateFlow<Map<String, RiskResult>> =
+        combine(db.dashboard().outstanding(""), db.promises().observeOpen(), ticker.today) { _, _, _ -> Unit }
+            .map { riskService.computeAll() }
+            .flowOn(Dispatchers.Default)
+            .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val reports = ReportBuilder(context, db, settings, clock)
     val pdf = PdfService(context, db, settings, reports, clock)
 

@@ -139,6 +139,21 @@ class DemoModeTests {
         s.chooseReal(); assertEquals(EntryMode.REAL, s.mode.value)
     }
 
+    @Test fun signingOutLeadsBackToTheFirstScreen_nowAndOnEveryLaterStart_untilTheyEnterAgain() = runBlocking {
+        var verified = true
+        val s = session(true) { verified }
+        s.resolveInitial(); s.chooseReal(); assertEquals(EntryMode.REAL, s.mode.value)
+        verified = false; s.signedOut()                                          // the account session was cleared by sign-out
+        assertEquals(EntryMode.WELCOME, s.mode.value)
+        val restarted = session(true) { verified }; restarted.resolveInitial()    // app killed and reopened
+        assertEquals(EntryMode.WELCOME, restarted.mode.value)
+        restarted.startReal(); assertEquals(EntryMode.VERIFY, restarted.mode.value)
+        verified = true; restarted.emailVerified(); restarted.chooseReal()
+        assertEquals(EntryMode.REAL, restarted.mode.value)
+        val later = session(true) { verified }; later.resolveInitial()
+        assertEquals(EntryMode.REAL, later.mode.value)                           // signed in again: normal start
+    }
+
     @Test fun anAlreadyVerifiedVisitorGoesStraightToWhereTheyTapped_andResumesAtTheChoice() = runBlocking {
         val s = session(true) { true }
         s.resolveInitial(); assertEquals(EntryMode.CHOOSE, s.mode.value)        // verified earlier, never chose

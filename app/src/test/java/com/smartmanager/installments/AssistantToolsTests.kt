@@ -46,4 +46,21 @@ class AssistantToolsTests {
         assertTrue(obj(tools.run("get_customer", """{"customer_id":"nope"}""")).containsKey("error"))
         assertEquals("[]", obj(tools.run("search_customers", """{"query":"zzz"}""")).getValue("matches").jsonArray.toString())
     }
+
+    @Test fun riskToolsClassifyFromPaymentHistory() = runBlocking {
+        val env = Env()
+        val c = env.newCustomer("Sami Trabelsi", "22111333"); env.fridgeContract(c) // first of 10 installments due 2026-04-01
+        env.clock.now += 56L * 86_400_000L // 39 days late on the oldest unpaid installment, nothing ever paid
+        val tools = AssistantTools(env.db, env.clock)
+        val r = obj(tools.run("classify_customer", """{"query":"sami"}"""))
+        assertEquals("HIGH", r.getValue("risk_level").jsonPrimitive.content)
+        assertEquals("39", r.getValue("longest_overdue_days").jsonPrimitive.content)
+        assertEquals("2", r.getValue("overdue_installments_now").jsonPrimitive.content)
+        assertTrue(r.getValue("reasons").jsonArray.isNotEmpty())
+        val list = obj(tools.run("list_customers_by_risk", """{"level":"high"}"""))
+        assertEquals("1", list.getValue("count_high").jsonPrimitive.content)
+        assertEquals("Sami Trabelsi", list.getValue("rows").jsonArray.single().jsonObject.getValue("name").jsonPrimitive.content)
+        assertEquals("[]", obj(tools.run("list_customers_by_risk", """{"level":"low"}""")).getValue("rows").jsonArray.toString())
+        assertTrue(obj(tools.run("classify_customer", """{"query":"nobody"}""")).containsKey("error"))
+    }
 }

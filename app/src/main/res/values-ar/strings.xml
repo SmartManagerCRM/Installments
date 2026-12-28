@@ -682,4 +682,21 @@
         <item quantity="many">%d دقيقة</item>
         <item quantity="other">%d دقيقة</item>
     </plurals>
+    <string name="risk_low">مخاطر منخفضة</string>
+    <string name="risk_medium">مخاطر متوسطة</string>
+    <string name="risk_high">مخاطر مرتفعة</string>
+    <string name="risk_title">مخاطر السداد</string>
+    <string name="risk_score">درجة المخاطر: %1$d / 100 (0 = الأكثر أمانًا)</string>
+    <string name="risk_limited">سجل الدفعات محدود حتى الآن، وقد يتغير التصنيف مع تسجيل دفعات أخرى.</string>
+    <string name="risk_how">تقدير مبني على سجل دفعات العميل (الدفع في الموعد أو متأخرًا، أيام التأخر، الوعود غير المنفذة، الدفعات الجزئية). هو مؤشر فقط والقرار لك.</string>
+    <string name="risk_summary_title">مخاطر العملاء</string>
+    <string name="risk_f_overdue">%2$d قسط غير مدفوع متأخر، وأقدمها متأخر %1$d يومًا</string>
+    <string name="risk_f_multiple">%1$d أقساط متأخرة في الوقت نفسه</string>
+    <string name="risk_f_late">%1$d من %2$d أقساط مدفوعة تم دفعها متأخرة</string>
+    <string name="risk_f_delay">الدفعات المتأخرة تصل بعد %1$d يومًا من الاستحقاق في المتوسط</string>
+    <string name="risk_f_partial">%1$d قسط مدفوع على دفعات</string>
+    <string name="risk_f_broken">%1$d وعد بالدفع لم يُنفَّذ (%2$d نُفّذ)</string>
+    <string name="risk_f_ontime">%1$d من %2$d أقساط دُفعت في موعدها</string>
+    <string name="risk_f_completed">%1$d عقد مسدد بالكامل</string>
+    <string name="risk_f_none">لم يحن موعد أي قسط بعد، فلا يوجد سجل دفعات للتقييم.</string>
 </resources>

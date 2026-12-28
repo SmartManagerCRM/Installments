@@ -1,5 +1,7 @@
 # Changelog (every entry is delivered to customers as an in-app update)
 
+- Customer risk analysis: every customer is classified Low, Medium or High risk from their payment history (on-time vs late payments, days overdue, partial payments, broken promises, completed contracts). The class shows on the customer list, with the reasons on the customer page, and a summary on the dashboard. The AI assistant can classify any customer and list your high-risk customers.
+- Signing out now returns to the first (welcome) screen, immediately and on every later start, until you sign in again. Your business data stays on the phone.
 - New customers verify their email with a one-time code before entering the demo or their business. A welcome offer (20% off for 72 hours, set from the SmartManager admin) starts when the real business trial starts, with a countdown banner on the dashboard and discounted prices at checkout.
 - Account & plan: a paid plan is now shown clearly ("Paid — thank you!", lifetime access) and the Upgrade section is hidden when there is nothing left to buy.
 - Backup & restore page simplified to the same clear sections as the Loyalty app: Automatic & cloud backup, Create backup (optional passphrase), Restore from backup; history and folder options fold away.

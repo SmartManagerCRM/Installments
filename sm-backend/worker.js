@@ -795,6 +795,8 @@ export const INSTALLMENTS_TOOLS = [
   { name: 'get_collections', description: 'Money collected between two dates (inclusive), total and by payment method, per currency.', parameters: { type: 'object', properties: { from: { type: 'string', description: 'YYYY-MM-DD' }, to: { type: 'string', description: 'YYYY-MM-DD' } }, required: ['from', 'to'] } },
   { name: 'get_contract', description: 'One contract by its number (e.g. C-2026-0001): customer, amounts, status, schedule with paid/unpaid per installment.', parameters: { type: 'object', properties: { number: { type: 'string' } }, required: ['number'] } },
   { name: 'top_debtors', description: 'Customers with the highest outstanding balance.', parameters: { type: 'object', properties: { limit: { type: 'number' } }, required: [] } },
+  { name: 'classify_customer', description: 'Customer RISK ANALYSIS from payment history: returns the risk class (LOW, MEDIUM or HIGH), a 0-100 score, on-time vs late payments, overdue now, broken promises and the reasons. Use it for any question about how risky / reliable / trustworthy a customer is. Pass the customer name or phone in query, or customer_id.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'part of the name or phone number' }, customer_id: { type: 'string' } }, required: [] } },
+  { name: 'list_customers_by_risk', description: 'Customers grouped by risk class (LOW, MEDIUM, HIGH), highest risk first, with counts of each class. Use it for questions like who are my high-risk customers, how many risky customers do I have.', parameters: { type: 'object', properties: { level: { type: 'string', description: 'LOW, MEDIUM or HIGH; omit for all' }, limit: { type: 'number' } }, required: [] } },
   { name: 'calculate', description: 'Evaluate an arithmetic expression exactly (+ - * / parentheses, decimals, % as /100). Use it for any calculation instead of computing in your head.', parameters: { type: 'object', properties: { expression: { type: 'string' } }, required: ['expression'] } },
 ];
 export const ASSISTANT_TOOLS = INSTALLMENTS_TOOLS; // kept for backwards compatibility
@@ -804,6 +806,7 @@ Rules:
 - Get facts with the tools. Never invent customers, amounts or dates. If the tools return nothing, say so plainly.
 - Amounts in tool results are already formatted with their currency: copy them exactly. Use the calculate tool for any arithmetic.
 - Answer in the same language as the user (Arabic, French or English). Be short and clear. Use short lists for several rows.
+- Customer risk: NEVER decide a risk class yourself. Call classify_customer (one customer) or list_customers_by_risk (groups) and report exactly the class they return (Low / Medium / High risk), then explain it with the numbers and reasons from the result (late payments, overdue days, broken promises, partial payments). Say plainly that it is an estimate from payment history and that the final decision is the owner's.
 - If the question is not about the user's business or this app, politely say you can only help with their business data and the app.`;
 
 

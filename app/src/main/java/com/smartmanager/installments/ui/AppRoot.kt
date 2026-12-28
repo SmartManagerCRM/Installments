@@ -114,6 +114,8 @@ private fun RealContent(container: AppContainer, windowSize: WindowSizeClass) {
     val access = container.access
     val accessGranted by (access?.granted ?: remember { MutableStateFlow(false) }).collectAsStateWithLifecycle()
     var showLegacy by rememberSaveable { mutableStateOf(false) }
+    // Coming from the welcome / verification screens (or back from signing out): pick up the account session the gate just stored.
+    LaunchedEffect(Unit) { if (container.accessStarted) container.access?.onResume() }
 
     ProvideAppLocals(container, fmt, settings, readOnly = if (edition != null) !editionWrites else !(lic.allowsWrites || accessGranted)) {
         CompositionLocalProvider(LocalSnack provides snack) {

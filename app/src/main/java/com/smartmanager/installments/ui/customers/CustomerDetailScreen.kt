@@ -142,6 +142,7 @@ fun CustomerDetailScreen(
                 SMCard(Modifier.weight(1f)) { Column(Modifier.padding(14.dp)) { Text(stringResource(R.string.outstanding_balance), color = Brand.Muted, style = MaterialTheme.typography.bodySmall); Text(fmt.shown(outstanding, cur), style = MaterialTheme.typography.titleLarge, color = Brand.Navy) } }
                 SMCard(Modifier.weight(1f)) { Column(Modifier.padding(14.dp)) { Text(stringResource(R.string.overdue_balance), color = Brand.Muted, style = MaterialTheme.typography.bodySmall); Text(fmt.shown(overdue, cur), style = MaterialTheme.typography.titleLarge, color = if (overdue > 0) Brand.Red else Brand.Green) } }
             }
+            com.smartmanager.installments.ui.risk.rememberRisk()[id]?.let { com.smartmanager.installments.ui.risk.RiskCard(it) }
             // Actions
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { dialPhone(ctx, cu.phone) }, modifier = Modifier.weight(1f)) { androidx.compose.material3.Icon(Icons.Filled.Call, null); Text(" " + stringResource(R.string.call)) }
