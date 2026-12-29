@@ -60,3 +60,7 @@ On a build machine use the `SMI_*` environment variables instead of the file. Ba
 ## 5. Every later release
 1. Raise `versionName` in `app/build.gradle.kts` if the version number changes (versionCode rises automatically with each CI run, or pass `-PversionCode=`).
 2. Push; wait for CI to be green; download the new unsigned `.aab`; sign it (step 1); upload to Play Console.
+
+## Checking Google Play Developer API access (read-only)
+
+`node tools/play-api-check.mjs "<path to service-account.json>" [packageName]` (Node 18+, no packages) signs in with the service account, opens a temporary edit for the package, reads the app details and tracks, then deletes the edit. Nothing is uploaded, changed or published. On failure it says whether the problem is authentication, API activation, the package name, or Play Console permissions. Keep the JSON key outside the repository and never commit it.
