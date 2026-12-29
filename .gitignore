@@ -32,3 +32,8 @@ license-generator/build/
 *.spec.bak
 sm-backend/wrangler.toml
 sm-backend/.wrangler/
+
+# Service-account / signing credentials must live OUTSIDE the project; this is a safety net only
+*service-account*.json
+skilful-card-*.json
+play-api-key*.json
