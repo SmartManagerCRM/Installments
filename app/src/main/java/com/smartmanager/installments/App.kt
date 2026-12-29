@@ -112,7 +112,7 @@ class AppContainer(
      */
     val risk: StateFlow<Map<String, RiskResult>> =
         combine(db.dashboard().outstanding(""), db.promises().observeOpen(), ticker.today) { _, _, _ -> Unit }
-            .map { riskService.computeAll() }
+            .map { try { riskService.computeAll() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyMap() } } // a closed / busy database must never crash the app
             .flowOn(Dispatchers.Default)
             .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val reports = ReportBuilder(context, db, settings, clock)
