@@ -687,4 +687,9 @@
     <string name="risk_f_ontime">%1$d of %2$d installments paid on time</string>
     <string name="risk_f_completed">%1$d contract(s) fully paid</string>
     <string name="risk_f_none">No installment has fallen due yet, so there is no payment history to judge.</string>
+    <string name="plan_per_month">/ month</string>
+    <string name="plan_per_year">/ year</string>
+    <string name="premium_title">SmartManager Installments Premium</string>
+    <string name="premium_tagline">Complete control over installment sales and collections. $9.99 / month, or $99.99 / year (one annual payment, all Premium features).</string>
+    <string name="premium_features">• Unlimited customers and installment contracts\n• All payment and collection tools\n• Customer risk assessment\n• WhatsApp reminder center\n• Local AI Business Assistant\n• Business reports and analytics\n• Offline-first, with self-cloud backup and sync (Google Drive, Dropbox, E-drive)\n• Multi-device access\n• Free updates and new features\n• Standard customer support</string>
 </resources>

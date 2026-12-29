@@ -687,4 +687,9 @@
     <string name="risk_f_ontime">%1$d échéances sur %2$d payées à temps</string>
     <string name="risk_f_completed">%1$d contrat(s) entièrement payé(s)</string>
     <string name="risk_f_none">Aucune échéance n\'est encore arrivée : pas d\'historique de paiement à évaluer.</string>
+    <string name="plan_per_month">/ mois</string>
+    <string name="plan_per_year">/ an</string>
+    <string name="premium_title">SmartManager Installments Premium</string>
+    <string name="premium_tagline">Un contrôle complet des ventes à crédit et des encaissements. 9,99 $ / mois, ou 99,99 $ / an (un seul paiement annuel, toutes les fonctions Premium).</string>
+    <string name="premium_features">• Clients et contrats d\'échelonnement illimités\n• Tous les outils de paiement et d\'encaissement\n• Évaluation du risque client\n• Centre de rappels WhatsApp\n• Assistant IA local pour votre activité\n• Rapports et analyses\n• Fonctionne hors ligne, sauvegarde et synchronisation auto-cloud (Google Drive, Dropbox, E-drive)\n• Accès multi-appareils\n• Mises à jour et nouvelles fonctions gratuites\n• Support client standard</string>
 </resources>

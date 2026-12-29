@@ -417,3 +417,16 @@ test('OTP: 5-minute default expiry (configurable), attempt limit, resend cooldow
   // the stored code is a hash
   assert.equal(w3.db.raw.prepare('SELECT COUNT(*) AS n FROM otp_codes').get().n, 0, 'used codes are removed');
 });
+
+test('subscription plans: the welcome offer discounts the FIRST payment only (subscription_cycles = 1); one-time plans send no cycles', async () => {
+  const w = await world(); await w.seedPlans();
+  await createPromo(w);
+  const s = await w.signup('sub@example.com', 'inst-sub00001');
+  await activate(w, s);
+  const m = await checkout(w, s, 'monthly');
+  assert.equal(m.status, 200, JSON.stringify(m.body));
+  assert.equal(w.discounts.at(-1).subscription_cycles, 1);
+  const l = await checkout(w, s, 'lifetime');
+  assert.equal(l.status, 200);
+  assert.equal(w.discounts.at(-1).subscription_cycles, undefined);
+});

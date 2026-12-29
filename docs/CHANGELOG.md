@@ -1,5 +1,6 @@
 # Changelog (every entry is delivered to customers as an in-app update)
 
+- SmartManager Installments Premium: new plans, $9.99 / month or $99.99 / year (one annual payment), with every feature included (unlimited customers and contracts, collections, customer risk assessment, WhatsApp reminders, local AI assistant, reports, offline-first self-cloud backup and sync, multi-device, free updates, standard support). The Account & plan page lists what Premium includes and shows the price per month or per year.
 - Customer risk analysis: every customer is classified Low, Medium or High risk from their payment history (on-time vs late payments, days overdue, partial payments, broken promises, completed contracts). The class shows on the customer list, with the reasons on the customer page, and a summary on the dashboard. The AI assistant can classify any customer and list your high-risk customers.
 - Signing out now returns to the first (welcome) screen, immediately and on every later start, until you sign in again. Your business data stays on the phone.
 - New customers verify their email with a one-time code before entering the demo or their business. A welcome offer (20% off for 72 hours, set from the SmartManager admin) starts when the real business trial starts, with a countdown banner on the dashboard and discounted prices at checkout.

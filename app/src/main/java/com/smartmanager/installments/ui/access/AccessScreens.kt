@@ -74,7 +74,14 @@ internal fun openBrowser(ctx: Context, url: String) {
 }
 
 @Composable
-private fun planLabel(p: PlanInfo) = "${p.name} — ${String.format(Locale.US, "%.2f", p.priceMinor / 100.0)} ${p.currency}"
+private fun planLabel(p: PlanInfo) = "${planName(p)} — ${String.format(Locale.US, "%.2f", p.priceMinor / 100.0)} ${p.currency}" + periodSuffix(p)
+
+/** " / month", " / year" for subscription plans, nothing for lifetime. */
+@Composable
+private fun periodSuffix(p: PlanInfo) = when (p.type) { "monthly" -> " " + stringResource(R.string.plan_per_month); "annual" -> " " + stringResource(R.string.plan_per_year); else -> "" }
+
+@Composable
+private fun planName(p: PlanInfo) = p.name
 
 @Composable
 private fun statusText(s: AccessUi): String {
@@ -105,7 +112,7 @@ fun AccountPlanSection(access: AccessRuntime) {
         InfoBanner(stringResource(R.string.acc_explain), Brand.Navy, Brand.BlueSoft)
         messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) }
         // A paid lifetime plan (bought here, or granted by SmartManager) is final: say so clearly and offer nothing more to buy.
-        val paidLifetime = !s.provisional && s.decision.state == AccessState.FULL && s.decision.expiresAtMs == null
+        val paidLifetime = !s.provisional && s.decision.state == AccessState.FULL
         SettingsCard(stringResource(R.string.acc_plan)) {
         if (paidLifetime) {
             InfoBanner("✓ " + stringResource(R.string.acc_paid_title), Brand.Green, Brand.GreenSoft)
@@ -136,13 +143,16 @@ fun AccountPlanSection(access: AccessRuntime) {
 
         if (!paidLifetime) SettingsCard(stringResource(R.string.acc_upgrade)) {
         if (s.plans.isEmpty()) Text(stringResource(R.string.acc_no_plans), color = Brand.Muted)
+        Text(stringResource(R.string.premium_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = Brand.Navy)
+        Text(stringResource(R.string.premium_tagline), color = Brand.Muted)
+        Text(stringResource(R.string.premium_features), style = MaterialTheme.typography.bodyMedium)
         messageText(s.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) } // shown next to the buttons too, so a failed tap is never silent
         val offerPlans = access.promo.collectAsStateWithLifecycle().value.offer?.plans.orEmpty()
         val fmt = LocalFmt.current
         s.plans.forEach { p ->
             // The server decides the price (a running welcome offer is applied there); this only shows it.
             val deal = offerPlans.firstOrNull { it.planId == p.id }
-            val label = if (deal == null) planLabel(p) else stringResource(R.string.promo_plan_label, p.name, fmt.money(deal.listPriceMinor, deal.currency), fmt.money(deal.finalPriceMinor, deal.currency))
+            val label = if (deal == null) planLabel(p) else stringResource(R.string.promo_plan_label, planName(p) + periodSuffix(p), fmt.money(deal.listPriceMinor, deal.currency), fmt.money(deal.finalPriceMinor, deal.currency))
             PrimaryButton(label, { access.upgrade(p.id) { openBrowser(ctx, it) } }, enabled = !s.busy, orange = true)
         }
         Text(stringResource(R.string.acc_checkout_note), color = Brand.Muted)

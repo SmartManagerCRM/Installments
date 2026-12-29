@@ -319,11 +319,11 @@ const asMs = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? t
 export const dodo = {
   name: 'dodo',
   /** Single-use percentage discount for ONE customer's checkout, restricted to the plan's product. Created server-side; the code is never shown to the app. */
-  async createDiscount(env, fetchFn, { name, bps, providerProductId, expiresAtMs }) {
+  async createDiscount(env, fetchFn, { name, bps, providerProductId, expiresAtMs, subscriptionCycles }) {
     if (!env.DODO_API_KEY) throw new HttpError('payments_not_configured', 503);
     const res = await fetchFn(dodoBase(env) + '/discounts', {
       method: 'POST', headers: dodoHeaders(env),
-      body: JSON.stringify({ type: 'percentage', amount: bps, name: String(name).slice(0, 80), usage_limit: 1, restricted_to: [providerProductId], expires_at: new Date(expiresAtMs).toISOString() }),
+      body: JSON.stringify({ type: 'percentage', amount: bps, name: String(name).slice(0, 80), usage_limit: 1, restricted_to: [providerProductId], expires_at: new Date(expiresAtMs).toISOString(), ...(subscriptionCycles ? { subscription_cycles: subscriptionCycles } : {}) }),
     });
     if (!res.ok) throw new HttpError('promotion_unavailable', 502);
     const j = await res.json();
@@ -393,7 +393,7 @@ async function createCheckout(store, env, fetchFn, auth, body, now) {
       const reuse = await promo.reusableDiscount(store, deal.offer.id, plan.id, now);
       const fresh = async () => {
         codeExpires = promo.discountExpiry(deal.offer, now);
-        return (await provider.createDiscount(env, fetchFn, { name: `${deal.offer.promotion_name} - ${auth.customer.id}`, bps: deal.q.bps, providerProductId: plan.provider_product_id, expiresAtMs: codeExpires })).code;
+        return (await provider.createDiscount(env, fetchFn, { name: `${deal.offer.promotion_name} - ${auth.customer.id}`, bps: deal.q.bps, providerProductId: plan.provider_product_id, expiresAtMs: codeExpires, subscriptionCycles: plan.type === 'monthly' || plan.type === 'annual' ? 1 : undefined })).code; // a welcome offer discounts the first payment only, never the renewals
       };
       if (reuse) { code = reuse.discount_code; codeExpires = reuse.discount_expires; try { res = await attempt(code); } catch { code = null; } }
       if (!res) { code = await fresh(); res = await attempt(code); }

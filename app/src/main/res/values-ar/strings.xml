@@ -699,4 +699,9 @@
     <string name="risk_f_ontime">%1$d من %2$d أقساط دُفعت في موعدها</string>
     <string name="risk_f_completed">%1$d عقد مسدد بالكامل</string>
     <string name="risk_f_none">لم يحن موعد أي قسط بعد، فلا يوجد سجل دفعات للتقييم.</string>
+    <string name="plan_per_month">/ شهريًا</string>
+    <string name="plan_per_year">/ سنويًا</string>
+    <string name="premium_title">SmartManager Installments Premium</string>
+    <string name="premium_tagline">تحكم كامل في المبيعات بالتقسيط والتحصيل. 9.99$ / شهريًا، أو 99.99$ / سنويًا (دفعة سنوية واحدة بكل مزايا Premium).</string>
+    <string name="premium_features">• عملاء وعقود تقسيط بلا حدود\n• كل أدوات الدفع والتحصيل\n• تقييم مخاطر العملاء\n• مركز تذكيرات واتساب\n• مساعد ذكاء اصطناعي محلي لنشاطك\n• تقارير وتحليلات الأعمال\n• يعمل دون إنترنت مع نسخ احتياطي ومزامنة سحابية ذاتية (Google Drive وDropbox وE-drive)\n• الوصول من عدة أجهزة\n• تحديثات ومزايا جديدة مجانًا\n• دعم عملاء قياسي</string>
 </resources>
