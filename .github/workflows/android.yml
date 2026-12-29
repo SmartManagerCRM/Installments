@@ -169,6 +169,37 @@ jobs:
           cd /tmp/rel && git init -q -b ci-release && git add -A \
             && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "Release $NAME (versionCode $CODE)" \
             && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-release && echo "Released $NAME"
+      - name: Play uploader self-test (fake Play API, no network)
+        run: python3 tools/test_play_upload.py
+      - name: Play bundle -> INTERNAL testing track (only for [release] commits / v* tags, only when the Play secrets exist; never production)
+        if: startsWith(github.ref, 'refs/tags/v') || contains(github.event.head_commit.message, '[release]')
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_UPLOAD_KEY_FILE: ${{ secrets.PLAY_UPLOAD_KEY_FILE }}
+          PLAY_UPLOAD_KEY_PASSPHRASE: ${{ secrets.PLAY_UPLOAD_KEY_PASSPHRASE }}
+        run: |
+          set +e
+          mkdir -p customer; ST=customer/PLAY_UPLOAD_STATUS.txt
+          cleanup() { rm -f "$RUNNER_TEMP/play-upload.smiupl" "$RUNNER_TEMP/play-sa.json" "$RUNNER_TEMP/play-signed.aab"; }
+          trap cleanup EXIT
+          # Never fails the build: a Play problem must not block the in-app update release. The outcome is written to the status file.
+          for v in PLAY_SERVICE_ACCOUNT_JSON PLAY_UPLOAD_KEY_FILE PLAY_UPLOAD_KEY_PASSPHRASE; do
+            if [ -z "${!v}" ]; then echo "result: skipped - secret $v is missing" > $ST; cat $ST; exit 0; fi
+          done
+          AAB=customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab
+          if [ ! -f "$AAB" ]; then echo "result: skipped - no Play bundle was built" > $ST; cat $ST; exit 0; fi
+          umask 077
+          printf '%s' "$PLAY_UPLOAD_KEY_FILE" > "$RUNNER_TEMP/play-upload.smiupl"
+          SMI_APP_KEY_PASS="$PLAY_UPLOAD_KEY_PASSPHRASE" node license-manager/tools/sign-apk.js --in "$AAB" --out "$RUNNER_TEMP/play-signed.aab" --key "$RUNNER_TEMP/play-upload.smiupl" > "$RUNNER_TEMP/play-sign.txt" 2>&1
+          if [ $? -ne 0 ]; then echo "result: not uploaded - signing failed: $(grep -m1 ERROR "$RUNNER_TEMP/play-sign.txt")" > $ST; cat $ST; exit 0; fi
+          jarsigner -verify -strict "$RUNNER_TEMP/play-signed.aab" > "$RUNNER_TEMP/play-jar.txt" 2>&1
+          if ! grep -q "jar verified" "$RUNNER_TEMP/play-jar.txt"; then echo "result: not uploaded - the signed bundle did not verify" > $ST; cat $ST; exit 0; fi
+          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play-sa.json"
+          pip install -q google-auth requests > /dev/null 2>&1
+          PLAY_SERVICE_ACCOUNT_FILE="$RUNNER_TEMP/play-sa.json" python3 tools/play-upload.py --aab "$RUNNER_TEMP/play-signed.aab" \
+            --package com.smartmanager.installments.app --track internal --name "CI $GITHUB_RUN_NUMBER" > "$RUNNER_TEMP/play-up.txt" 2>&1
+          echo "result: $(tail -1 "$RUNNER_TEMP/play-up.txt")" > $ST
+          cat $ST
       - name: Publish build outputs to the ci-artifacts branch
         if: github.event_name == 'push'
         run: |
@@ -176,7 +207,7 @@ jobs:
           cp app/build/outputs/apk/debug/*.apk /tmp/out/SmartManagerInstallments-debug.apk
           cp -r app/build/screenshots/. /tmp/out/screenshots/ 2>/dev/null || true
           cp app/build/APK_CHECK.txt /tmp/out/APK_CHECK.txt 2>/dev/null || true
-          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk customer/SmartManagerInstallments-customer-SIGNED.apk customer/SIGNING_STATUS.txt customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab /tmp/out/ 2>/dev/null || true
+          cp customer/SmartManagerInstallments-customer-UNSIGNED.apk customer/SmartManagerInstallments-customer-SIGNED.apk customer/SIGNING_STATUS.txt customer/PLAY_UPLOAD_STATUS.txt customer/SmartManagerInstallments-play-subscription-UNSIGNED.aab /tmp/out/ 2>/dev/null || true
           cp -r app/schemas/. /tmp/out/schemas/ 2>/dev/null || true
           python3 - <<'PY' > /tmp/out/TEST_SUMMARY.txt
           import glob, re
