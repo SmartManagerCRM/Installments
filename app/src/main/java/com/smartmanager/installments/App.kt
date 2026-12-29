@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -113,6 +114,7 @@ class AppContainer(
     val risk: StateFlow<Map<String, RiskResult>> =
         combine(db.dashboard().outstanding(""), db.promises().observeOpen(), ticker.today) { _, _, _ -> Unit }
             .map { try { riskService.computeAll() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyMap() } } // a closed / busy database must never crash the app
+            .catch { emit(emptyMap()) } // any failure upstream too (e.g. the database is closed): show no classes, never crash
             .flowOn(Dispatchers.Default)
             .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     val reports = ReportBuilder(context, db, settings, clock)
