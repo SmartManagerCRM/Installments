@@ -143,7 +143,7 @@ private fun whyLocked(s: SubscriptionUiState): String? = when (s.access.reason) 
 
 /** Shown whenever there is no active subscription. Data is never deleted: "View my data" opens the app read-only. */
 @Composable
-fun LockedScreen(s: SubscriptionUiState, a: SubscriptionActions, onAccount: (() -> Unit)? = null) {
+fun LockedScreen(s: SubscriptionUiState, a: SubscriptionActions, onAccount: (() -> Unit)? = null, onRestoreLicense: (() -> Unit)? = null) {
     Surface(Modifier.fillMaxSize(), color = Brand.Background) {
         ContentColumn(Modifier.safeDrawingPadding()) {
             Spacer(Modifier.height(8.dp))
@@ -170,6 +170,7 @@ fun LockedScreen(s: SubscriptionUiState, a: SubscriptionActions, onAccount: (() 
             )
             SecondaryButton(stringResource(R.string.ps_restore), a.onRestore, enabled = !s.busy)
             onAccount?.let { SecondaryButton(stringResource(R.string.pa_signin_restore), it) } // optional account: restore the subscription on this phone
+            onRestoreLicense?.let { SecondaryButton(stringResource(R.string.pl_restore_button), it) } // a license bought on the website / direct version
             SecondaryButton(stringResource(R.string.ps_manage), a.onManage)
             SecondaryButton(stringResource(R.string.ps_readonly), a.onReadOnly)
             Text(stringResource(R.string.ps_readonly_hint), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)

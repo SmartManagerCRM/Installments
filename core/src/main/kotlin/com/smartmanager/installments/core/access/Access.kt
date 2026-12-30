@@ -251,6 +251,12 @@ class AccessApi(
 }
 
 
+/** The Google Play edition honours only a PAID SmartManager license (lifetime, fixed term or subscription) linked with an e-mail code; the server trial of the direct edition never unlocks it. */
+object LinkedLicense {
+    fun grantsPaidAccess(e: AccessEntitlement?, d: AccessDecision): Boolean =
+        e != null && e.type != "trial" && e.type != "none" && e.source != "provisional" && d.granted && (d.state == AccessState.FULL || d.state == AccessState.GRACE)
+}
+
 /** One plan of the current offer: regular price, server-computed discount and the price Dodo will charge. */
 data class PromoPlan(val planId: String, val name: String, val type: String, val listPriceMinor: Long, val discountMinor: Long, val finalPriceMinor: Long, val currency: String)
 

@@ -77,3 +77,11 @@ Sign the bundle with the License Manager tab 5 (Google Play section) as before.
 * The free trial label in the UI comes from the offer returned by Play; the backend's trial flag is informational.
 * `queryPurchasesAsync` does not give an expiry date; with a backend the signed entitlement carries it, without one the local trust window is 3 days (refreshed on every launch/resume, offline included because the Play Store caches).
 * The direct edition's "demo/test license key" mechanics are not part of the Play edition.
+
+## Restoring a SmartManager license (website / direct version) in the Play edition
+A customer who already owns a paid SmartManager license (lifetime, fixed term or subscription bought through the activation backend) taps
+**"I already own a SmartManager license (restore)"** on the subscribe screen, enters the e-mail they used and the one-time code, and the paid license
+unlocks the Play edition. Details:
+* Built with `RESTORE_URL` (the activation backend, Play release builds only). The Play edition never contacts the backend before the customer chooses to restore: no registration, no trial.
+* Only a PAID entitlement unlocks the app (`LinkedLicense.grantsPaidAccess`): the direct edition's server trial, expired, suspended or revoked licenses do not. Play subscriptions are unaffected and still work next to it.
+* The signed entitlement is verified on the phone with the same public key as the direct edition; refunds / revocations take effect at the next online refresh.

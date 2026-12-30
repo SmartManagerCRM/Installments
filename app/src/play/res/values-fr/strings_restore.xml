@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_restore_button">J\'ai déjà une licence SmartManager (restaurer)</string>
+    <string name="pl_restore_title">Restaurer ma licence SmartManager</string>
+    <string name="pl_restore_intro">Vous avez acheté une licence SmartManager Installments à vie ou payante sur le site SmartManager ou dans la version directe ? Saisissez l\'e-mail utilisé. Nous vous envoyons un code à usage unique et votre licence débloque aussi cette application.</string>
+    <string name="pl_restore_email">E-mail</string>
+    <string name="pl_restore_send">Envoyer le code</string>
+    <string name="pl_restore_code">Code à 6 chiffres</string>
+    <string name="pl_restore_verify">Vérifier et restaurer</string>
+    <string name="pl_restore_back">Retour</string>
+    <string name="pl_restore_ok">Licence SmartManager restaurée. Toutes les fonctions sont débloquées.</string>
+    <string name="pl_restore_continue">Continuer</string>
+    <string name="pl_restore_none">Aucune licence SmartManager payante trouvée pour %1$s.</string>
+    <string name="pl_restore_other">Utiliser un autre e-mail</string>
+    <string name="pl_restore_code_sent">Nous avons envoyé un code à 6 chiffres à votre e-mail.</string>
+    <string name="pl_restore_invalid">Ce code est incorrect ou expiré.</string>
+    <string name="pl_restore_bad_email">Vérifiez l\'adresse e-mail.</string>
+    <string name="pl_restore_too_soon">Patientez une minute avant de demander un autre code.</string>
+    <string name="pl_restore_network">Pas de connexion. Réessayez.</string>
+    <string name="pl_restore_error">Une erreur est survenue. Réessayez.</string>
+</resources>

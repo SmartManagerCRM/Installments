@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_restore_button">لدي ترخيص SmartManager بالفعل (استعادة)</string>
+    <string name="pl_restore_title">استعادة ترخيص SmartManager</string>
+    <string name="pl_restore_intro">اشتريت ترخيص SmartManager Installments مدى الحياة أو مدفوعًا من موقع SmartManager أو من النسخة المباشرة؟ أدخل البريد الإلكتروني الذي استخدمته. نرسل لك رمزًا لمرة واحدة ويفتح ترخيصك هذا التطبيق أيضًا.</string>
+    <string name="pl_restore_email">البريد الإلكتروني</string>
+    <string name="pl_restore_send">إرسال الرمز</string>
+    <string name="pl_restore_code">رمز من 6 أرقام</string>
+    <string name="pl_restore_verify">تحقق واستعد</string>
+    <string name="pl_restore_back">رجوع</string>
+    <string name="pl_restore_ok">تمت استعادة ترخيص SmartManager. كل المزايا مفتوحة.</string>
+    <string name="pl_restore_continue">متابعة</string>
+    <string name="pl_restore_none">لم يتم العثور على ترخيص SmartManager مدفوع للبريد %1$s.</string>
+    <string name="pl_restore_other">استخدام بريد آخر</string>
+    <string name="pl_restore_code_sent">أرسلنا رمزًا من 6 أرقام إلى بريدك الإلكتروني.</string>
+    <string name="pl_restore_invalid">الرمز خاطئ أو منتهي الصلاحية.</string>
+    <string name="pl_restore_bad_email">تحقق من عنوان البريد الإلكتروني.</string>
+    <string name="pl_restore_too_soon">انتظر دقيقة قبل طلب رمز آخر.</string>
+    <string name="pl_restore_network">لا يوجد اتصال. حاول مرة أخرى.</string>
+    <string name="pl_restore_error">حدث خطأ. حاول مرة أخرى.</string>
+</resources>

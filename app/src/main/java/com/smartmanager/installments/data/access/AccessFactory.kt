@@ -20,12 +20,19 @@ object AccessFactory {
     /** The backend client, or null when no backend / public key is built in (debug, tests, Play edition). Used by the first-launch e-mail gate, which must NOT start the account/trial machinery. */
     fun createApi(context: Context): AccessApi? = try { apiAndRing(context)?.first } catch (e: Throwable) { null }
 
-    private fun apiAndRing(context: Context): Pair<AccessApi, PublicKeyRing>? {
-        if (BuildConfig.ACTIVATION_URL.isBlank()) return null
+    /** Play edition: the backend client used ONLY when the customer chooses "restore my SmartManager license". Null when no restore URL is built in. */
+    fun createForRestore(context: Context, secrets: SecretStore, clock: AppClock): AccessRuntime? = try {
+        val (api, ring) = apiAndRing(context, BuildConfig.RESTORE_URL) ?: return null
+        val seed = { android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.ANDROID_ID) }
+        AccessRuntime(api, secrets, clock, ring, BuildConfig.ACTIVATION_PRODUCT_ID, BuildConfig.VERSION_NAME, deviceSeed = seed)
+    } catch (e: Throwable) { null }
+
+    private fun apiAndRing(context: Context, url: String = BuildConfig.ACTIVATION_URL): Pair<AccessApi, PublicKeyRing>? {
+        if (url.isBlank()) return null
         // Referenced statically (R.raw): looking it up by NAME can fail in release builds, where resource names may be optimised away.
         val pem = runCatching { context.resources.openRawResource(com.smartmanager.installments.R.raw.activation_public_key).bufferedReader().use { it.readText() } }.getOrDefault("")
         val ring = runCatching { PublicKeyRing.fromPems(listOf(pem)) }.getOrNull()?.takeUnless { it.isEmpty() } ?: return null
-        val api = AccessApi(BuildConfig.ACTIVATION_URL, BuildConfig.ACTIVATION_PRODUCT_ID, ring)
+        val api = AccessApi(url, BuildConfig.ACTIVATION_PRODUCT_ID, ring)
         return if (api.configured) api to ring else null
     }
 

@@ -22,8 +22,11 @@ fun signingValue(prop: String, env: String): String? = keystoreProps.getProperty
 // separate source set (src/play), separate string resources, Play Billing (:billing) and its own package/product configuration.
 val playEdition = (findProperty("edition") as String?) == "play"
 // Public address of the activation Worker (not a secret). Play edition has its own backend and never uses this.
-val releaseActivationUrl: String = if (playEdition || findProperty("noActivation") != null) "" else
-    (findProperty("activationUrl") as String?) ?: System.getenv("SMI_ACTIVATION_URL") ?: "https://smartmanager-activation.smartmanagers.workers.dev"
+val defaultActivationUrl: String = (findProperty("activationUrl") as String?) ?: System.getenv("SMI_ACTIVATION_URL") ?: "https://smartmanager-activation.smartmanagers.workers.dev"
+val releaseActivationUrl: String = if (playEdition || findProperty("noActivation") != null) "" else defaultActivationUrl
+// Play edition only: lets a customer who already owns a SmartManager license (bought on the website / direct version) restore it with an e-mail code.
+// Nothing else in the Play edition uses the activation backend (no trial, no registration) until the customer chooses to restore.
+val releaseRestoreUrl: String = if (!playEdition || findProperty("noActivation") != null) "" else defaultActivationUrl
 // Non-secret Play edition settings (backend URL, product id, Google web client id, Play public key) can be committed in app/play.properties.
 val playProps = Properties().apply { val f = file("play.properties"); if (f.exists()) f.inputStream().use { load(it) } }
 fun buildValue(prop: String, env: String): String = (findProperty(prop) as String?) ?: System.getenv(env) ?: playProps.getProperty(prop) ?: ""
@@ -54,6 +57,7 @@ android {
         // Optional account / trial / payment backend for the DIRECT edition (sm-backend). Blank = feature off, legacy licensing only, no INTERNET permission.
         buildConfigField("String", "ACTIVATION_URL", quoted(buildValue("activationUrl", "SMI_ACTIVATION_URL"))) // debug/test builds: off unless given explicitly
         buildConfigField("String", "UPDATE_FEED_URL", "\"\"") // release builds below point at the owner-approved release feed
+        buildConfigField("String", "RESTORE_URL", "\"\"")
         buildConfigField("String", "ACTIVATION_PRODUCT_ID", quoted(buildValue("activationProductId", "SMI_ACTIVATION_PRODUCT_ID").ifEmpty { "smartmanager.installments" }))
     }
 
@@ -95,6 +99,7 @@ android {
             buildConfigField("boolean", "DEMO_DATA_ENABLED", "false")
             // Customer (release) builds use the deployed activation backend (server trial, sign-in, upgrade). Disable with -PnoActivation.
             buildConfigField("String", "ACTIVATION_URL", quoted(releaseActivationUrl))
+            buildConfigField("String", "RESTORE_URL", quoted(releaseRestoreUrl))
             buildConfigField("String", "UPDATE_FEED_URL", quoted(if (playEdition || findProperty("noUpdates") != null) "" else "https://github.com/SmartManagerCRM/Installments/raw/ci-release/latest.json"))
             signingConfig = signingConfigs.findByName("release")
             ndk { debugSymbolLevel = "SYMBOL_TABLE" } // native symbols for Play Console crash reports (tiny: only AndroidX libraries ship .so files)

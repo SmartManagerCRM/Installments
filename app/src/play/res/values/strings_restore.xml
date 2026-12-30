@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_restore_button">I already own a SmartManager license (restore)</string>
+    <string name="pl_restore_title">Restore my SmartManager license</string>
+    <string name="pl_restore_intro">Bought a lifetime or paid SmartManager Installments license on the SmartManager website or in the direct version? Enter the e-mail you used. We send you a one-time code, and your license unlocks this app too.</string>
+    <string name="pl_restore_email">E-mail</string>
+    <string name="pl_restore_send">Send code</string>
+    <string name="pl_restore_code">6-digit code</string>
+    <string name="pl_restore_verify">Verify and restore</string>
+    <string name="pl_restore_back">Back</string>
+    <string name="pl_restore_ok">SmartManager license restored. Every feature is unlocked.</string>
+    <string name="pl_restore_continue">Continue</string>
+    <string name="pl_restore_none">No paid SmartManager license was found for %1$s.</string>
+    <string name="pl_restore_other">Use another e-mail</string>
+    <string name="pl_restore_code_sent">We sent a 6-digit code to your e-mail.</string>
+    <string name="pl_restore_invalid">This code is wrong or has expired.</string>
+    <string name="pl_restore_bad_email">Check the e-mail address.</string>
+    <string name="pl_restore_too_soon">Please wait a minute before asking for another code.</string>
+    <string name="pl_restore_network">No connection. Try again.</string>
+    <string name="pl_restore_error">Something went wrong. Try again.</string>
+</resources>

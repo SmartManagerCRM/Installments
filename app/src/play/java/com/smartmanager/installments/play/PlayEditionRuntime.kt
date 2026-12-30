@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -71,10 +72,13 @@ class PlayEditionRuntime(private val context: Context) : EditionRuntime {
         scope.launch { accounts.state.map { it.account?.id }.distinctUntilChanged().drop(1).collect { manager.refresh() } }
     }
 
-    override val writesAllowed: StateFlow<Boolean> = manager.state.map { it.access.granted }.stateIn(scope, SharingStarted.Eagerly, false)
+    /** Customers who already own a paid SmartManager license (website / direct version) can restore it with an e-mail code. */
+    val restore = LicenseRestore(context, KeystoreSecureStore(context, "smi_play_license_restore", "smi_play_license_restore_key_v1"))
+
+    override val writesAllowed: StateFlow<Boolean> = combine(manager.state.map { it.access.granted }, restore.granted) { play, licensed -> play || licensed }.stateIn(scope, SharingStarted.Eagerly, false)
     override val writeGuard = WriteGuard { if (!writesAllowed.value) throw LedgerException(LedgerError.LICENSE_READ_ONLY) }
 
-    override fun onResume() { scope.launch { manager.refresh() } }
+    override fun onResume() { scope.launch { manager.refresh() }; restore.onResume() }
 
     @Composable override fun settingsTitle(): String = stringResource(R.string.ps_settings_title)
 
@@ -102,6 +106,8 @@ class PlayEditionRuntime(private val context: Context) : EditionRuntime {
         val s by manager.state.collectAsStateWithLifecycle()
         var readOnlyChosen by rememberSaveable { mutableStateOf(false) }
         var showAccount by rememberSaveable { mutableStateOf(false) }
+        var showRestore by rememberSaveable { mutableStateOf(false) }
+        val licensed by restore.granted.collectAsStateWithLifecycle()
         val activity = LocalContext.current.findActivity()
         LaunchedEffect(Unit) { manager.refresh(); manager.loadOffers() } // refresh on launch (resume is handled by onResume)
         val actions = SubscriptionActions(
@@ -115,12 +121,13 @@ class PlayEditionRuntime(private val context: Context) : EditionRuntime {
         )
         when {
             !s.ready -> Box(Modifier.fillMaxSize())
-            showAccount && !s.access.granted -> AccountFullScreen(onBack = { showAccount = false }) { AccountPanel() }
-            s.access.granted || readOnlyChosen -> Column(Modifier.fillMaxSize()) {
-                SubscriptionBanner(s, onSubscribe = { readOnlyChosen = false })
+            showAccount && !s.access.granted && !licensed -> AccountFullScreen(onBack = { showAccount = false }) { AccountPanel() }
+            showRestore && !licensed -> LicenseRestoreScreen(restore, onBack = { showRestore = false })
+            s.access.granted || licensed || readOnlyChosen -> Column(Modifier.fillMaxSize()) {
+                if (!licensed || s.access.granted) SubscriptionBanner(s, onSubscribe = { readOnlyChosen = false })
                 Box(Modifier.weight(1f)) { shell() }
             }
-            else -> LockedScreen(s, actions, onAccount = if (accounts.available) ({ showAccount = true }) else null)
+            else -> LockedScreen(s, actions, onAccount = if (accounts.available) ({ showAccount = true }) else null, onRestoreLicense = if (restore.available) ({ showRestore = true }) else null)
         }
     }
 
