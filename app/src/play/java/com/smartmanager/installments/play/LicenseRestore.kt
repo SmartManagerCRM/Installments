@@ -3,6 +3,7 @@ package com.smartmanager.installments.play
 import android.content.Context
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -126,4 +127,29 @@ fun LicenseRestoreScreen(restore: LicenseRestore, onBack: () -> Unit) {
             SecondaryButton(stringResource(R.string.pl_restore_back), onBack)
         }
     }
+}
+
+/** Settings page for a customer who uses a paid SmartManager license (lifetime or term) instead of a Google Play subscription. */
+@Composable
+fun LicenseSettings(restore: LicenseRestore) {
+    val st by restore.ui.collectAsStateWithLifecycle()
+    val ent = st.entitlement
+    val lifetime = ent?.expiresAtMs == null
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    ContentColumn {
+        com.smartmanager.installments.ui.components.SMCard(Modifier.fillMaxWidth()) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+                Text("✓ " + stringResource(if (lifetime) R.string.pl_license_lifetime else R.string.pl_license_active), style = MaterialTheme.typography.titleMedium, color = Brand.Green)
+                Text(stringResource(if (lifetime) R.string.pl_license_note_lifetime else R.string.pl_license_note_term), color = Brand.Muted)
+                st.email?.let { com.smartmanager.installments.ui.components.KeyValueRow(stringResource(R.string.pl_restore_email), it) }
+                if (!lifetime) com.smartmanager.installments.ui.components.KeyValueRow(stringResource(R.string.pl_license_valid_until), dateOf(ent?.expiresAtMs))
+            }
+        }
+        SecondaryButton(stringResource(R.string.pl_license_remove), { confirm = true })
+        Text(stringResource(R.string.pl_license_remove_note), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+    }
+    if (confirm) com.smartmanager.installments.ui.components.ConfirmDialog(
+        stringResource(R.string.pl_license_remove), stringResource(R.string.pl_license_remove_note), stringResource(R.string.pl_license_remove),
+        onConfirm = { confirm = false; restore.signOut() }, onDismiss = { confirm = false },
+    )
 }

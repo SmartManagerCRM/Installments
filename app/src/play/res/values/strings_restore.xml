@@ -18,4 +18,12 @@
     <string name="pl_restore_too_soon">Please wait a minute before asking for another code.</string>
     <string name="pl_restore_network">No connection. Try again.</string>
     <string name="pl_restore_error">Something went wrong. Try again.</string>
+    <string name="pl_license_title">SmartManager license</string>
+    <string name="pl_license_lifetime">Lifetime license</string>
+    <string name="pl_license_active">License active</string>
+    <string name="pl_license_note_lifetime">Paid once, no renewals. Every feature is unlocked on this phone.</string>
+    <string name="pl_license_note_term">Your paid SmartManager license is active. Every feature is unlocked on this phone.</string>
+    <string name="pl_license_valid_until">Valid until</string>
+    <string name="pl_license_remove">Remove this license from this phone</string>
+    <string name="pl_license_remove_note">Your business data is never deleted. You can restore the license again at any time with the same e-mail.</string>
 </resources>

@@ -18,4 +18,12 @@
     <string name="pl_restore_too_soon">انتظر دقيقة قبل طلب رمز آخر.</string>
     <string name="pl_restore_network">لا يوجد اتصال. حاول مرة أخرى.</string>
     <string name="pl_restore_error">حدث خطأ. حاول مرة أخرى.</string>
+    <string name="pl_license_title">ترخيص SmartManager</string>
+    <string name="pl_license_lifetime">ترخيص مدى الحياة</string>
+    <string name="pl_license_active">الترخيص نشط</string>
+    <string name="pl_license_note_lifetime">دُفع مرة واحدة دون تجديد. كل المزايا مفتوحة على هذا الهاتف.</string>
+    <string name="pl_license_note_term">ترخيص SmartManager المدفوع نشط. كل المزايا مفتوحة على هذا الهاتف.</string>
+    <string name="pl_license_valid_until">صالح حتى</string>
+    <string name="pl_license_remove">إزالة هذا الترخيص من هذا الهاتف</string>
+    <string name="pl_license_remove_note">لا تُحذف بياناتك أبدًا. يمكنك استعادة الترخيص في أي وقت بالبريد الإلكتروني نفسه.</string>
 </resources>

@@ -80,10 +80,18 @@ class PlayEditionRuntime(private val context: Context) : EditionRuntime {
 
     override fun onResume() { scope.launch { manager.refresh() }; restore.onResume() }
 
-    @Composable override fun settingsTitle(): String = stringResource(R.string.ps_settings_title)
+    /** A paid SmartManager license (lifetime / term) is shown on its own page; a Google Play subscription keeps the subscription page exactly as it is. */
+    @Composable private fun usesLicense(): Boolean {
+        val s by manager.state.collectAsStateWithLifecycle()
+        val licensed by restore.granted.collectAsStateWithLifecycle()
+        return licensed && !s.access.granted
+    }
+
+    @Composable override fun settingsTitle(): String = stringResource(if (usesLicense()) R.string.pl_license_title else R.string.ps_settings_title)
 
     @Composable override fun SettingsSection() {
-        SubscriptionSettings(manager, ::openManage) { if (accounts.available) AccountPanel() }
+        if (usesLicense()) LicenseSettings(restore)
+        else SubscriptionSettings(manager, ::openManage) { if (accounts.available) AccountPanel() }
     }
 
     @Composable private fun AccountPanel() {

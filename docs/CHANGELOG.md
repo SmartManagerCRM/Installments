@@ -1,5 +1,6 @@
 # Changelog (every entry is delivered to customers as an in-app update)
 
+- Google Play edition: Settings now shows a restored SmartManager license (lifetime or term) with its e-mail and validity, instead of the subscription page. Customers on a Google Play subscription keep the subscription page as before.
 - Google Play edition: customers who already own a paid SmartManager license (lifetime or term, bought on the website or in the direct version) can restore it with their e-mail and a one-time code.
 - Google Play edition: the subscribe screen now shows both Premium plans (monthly and annual) with their prices and lets you pick one before subscribing.
 - SmartManager Installments Premium: new plans, $9.99 / month or $99.99 / year (one annual payment), with every feature included (unlimited customers and contracts, collections, customer risk assessment, WhatsApp reminders, local AI assistant, reports, offline-first self-cloud backup and sync, multi-device, free updates, standard support). The Account & plan page lists what Premium includes and shows the price per month or per year.

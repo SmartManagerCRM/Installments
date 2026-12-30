@@ -58,7 +58,7 @@ data class SubscriptionActions(
 )
 
 @Composable
-private fun dateOf(ms: Long?): String {
+internal fun dateOf(ms: Long?): String {
     if (ms == null) return "-"
     return LocalFmt.current.date(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate())
 }

@@ -18,4 +18,12 @@
     <string name="pl_restore_too_soon">Patientez une minute avant de demander un autre code.</string>
     <string name="pl_restore_network">Pas de connexion. Réessayez.</string>
     <string name="pl_restore_error">Une erreur est survenue. Réessayez.</string>
+    <string name="pl_license_title">Licence SmartManager</string>
+    <string name="pl_license_lifetime">Licence à vie</string>
+    <string name="pl_license_active">Licence active</string>
+    <string name="pl_license_note_lifetime">Payée une fois, sans renouvellement. Toutes les fonctions sont débloquées sur ce téléphone.</string>
+    <string name="pl_license_note_term">Votre licence SmartManager payante est active. Toutes les fonctions sont débloquées sur ce téléphone.</string>
+    <string name="pl_license_valid_until">Valable jusqu\'au</string>
+    <string name="pl_license_remove">Retirer cette licence de ce téléphone</string>
+    <string name="pl_license_remove_note">Vos données ne sont jamais supprimées. Vous pouvez restaurer la licence à tout moment avec le même e-mail.</string>
 </resources>
