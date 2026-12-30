@@ -26,3 +26,6 @@ the one Play has on record (the License Manager can also sign with the app key: 
 * `tools/play-api-check.py` - read-only connection test (`--key service-account.json`).
 * `tools/play-upload.py` - the uploader (`--dry-run` validates a bundle with Play and discards the edit).
 * `tools/test_play_upload.py` - offline self-test, run in CI.
+
+## Verifying the setup
+Push a commit with `[release]` in its message, then read `PLAY_UPLOAD_STATUS.txt` on the `ci-artifacts` branch.
