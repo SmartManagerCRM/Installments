@@ -52,6 +52,8 @@ data class SubscriptionUiState(
     val entitlement: Entitlement? = null,
     /** The offer to sell (trial offer first when the customer is eligible). Null until loaded or when Play lists none. */
     val offer: SubscriptionOffer? = null,
+    /** Every plan Play lists for this customer (e.g. monthly and annual), best offer of each, shortest period first. [offer] is the selected one. */
+    val offers: List<SubscriptionOffer> = emptyList(),
     val offersLoaded: Boolean = false,
     val busy: Boolean = false,
     val message: SubscriptionMessage? = null,
@@ -169,8 +171,12 @@ class SubscriptionManager(
     suspend fun loadOffers() {
         val r = billing.queryOffers(config.productId)
         // offersLoaded = the attempt finished; a null offer then means Google Play could not list the product (shown with a Retry button)
-        _state.update { it.copy(offer = OfferSelector.choose(r.value), offersLoaded = true) }
+        val perPlan = OfferSelector.choosePerPlan(r.value)
+        _state.update { st -> st.copy(offers = perPlan, offer = perPlan.firstOrNull { it.basePlanId == st.offer?.basePlanId } ?: perPlan.firstOrNull(), offersLoaded = true) }
     }
+
+    /** The customer picked another plan (monthly / annual) on the subscribe screen. */
+    fun selectPlan(basePlanId: String) { _state.update { st -> st.offers.firstOrNull { it.basePlanId == basePlanId }?.let { st.copy(offer = it) } ?: st } }
 
     /** Opens the native Google Play purchase sheet. The result is handled in [onPurchaseEvent]. */
     fun purchase(activity: Activity) {

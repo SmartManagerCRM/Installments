@@ -111,6 +111,7 @@ class PlayEditionRuntime(private val context: Context) : EditionRuntime {
             onRetry = { scope.launch { manager.refresh(); manager.loadOffers() } },
             onReadOnly = { readOnlyChosen = true },
             onDismissMessage = manager::consumeMessage,
+            onSelectPlan = manager::selectPlan,
         )
         when {
             !s.ready -> Box(Modifier.fillMaxSize())

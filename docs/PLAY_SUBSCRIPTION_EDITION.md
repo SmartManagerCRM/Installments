@@ -53,8 +53,8 @@ Sign the bundle with the License Manager tab 5 (Google Play section) as before.
 
 ## 5. Play Console setup (only you can do this)
 1. Create the app entry (package `com.smartmanager.installments.app`), upload the signed bundle to **Internal testing** first (subscriptions can only be created once a bundle with the billing permission is uploaded).
-2. **Monetize > Products > Subscriptions > Create subscription**: id `smartmanager_pro`; add a **base plan** (monthly, auto-renewing; price per country).
-3. Add an **offer** to that base plan: eligibility **"New customer acquisition"**, phase **Free trial = 7 days**, offer id e.g. `freetrial7d`. Activate base plan and offer.
+2. **Monetize > Products > Subscriptions > Create subscription**: id `smartmanager_pro`; add TWO **base plans**, both auto-renewing: `monthly` (billing period 1 month, $9.99) and `annual` (billing period 1 year, $99.99); set the price per country. The app lists every active base plan as a chip (monthly / annual) on the subscribe screen. Without an active subscription product the screen says "Subscription details could not be loaded from Google Play".
+3. Add an **offer** to EACH base plan: eligibility **"New customer acquisition"**, phase **Free trial = 7 days**, offer id e.g. `freetrial7d`. Activate base plan and offer.
 4. Configure **grace period** and **account hold** (Subscriptions > Base plan > Settings; Play recommends grace 7 days, hold 30).
 5. **Setup > License testing**: add the Gmail accounts of your testers (test purchases are free, renew every few minutes, and are marked `test`).
 6. (Backend) Google Cloud: service account + Google Play Android Developer API; Play Console > Users and permissions: invite the service-account email with *View financial data* and *Manage orders and subscriptions*. Then deploy the worker (`play-backend/README.md`).

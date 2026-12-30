@@ -43,6 +43,13 @@ data class SubscriptionOffer(
 }
 
 object OfferSelector {
+    /** One offer per base plan (the best one for this customer: free-trial first), shortest billing period first (monthly before annual). */
+    fun choosePerPlan(offers: List<SubscriptionOffer>): List<SubscriptionOffer> =
+        offers.filter { it.phases.isNotEmpty() && it.recurring != null }
+            .groupBy { it.basePlanId }
+            .mapNotNull { (_, l) -> choose(l) }
+            .sortedBy { it.recurring!!.period.approxDays }
+
     /** Prefers an offer that starts with a free trial (Play only lists offers the customer is eligible for), else the cheapest-to-start plain base plan. */
     fun choose(offers: List<SubscriptionOffer>): SubscriptionOffer? =
         offers.filter { it.phases.isNotEmpty() && it.recurring != null }

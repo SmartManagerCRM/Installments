@@ -1,5 +1,6 @@
 # Changelog (every entry is delivered to customers as an in-app update)
 
+- Google Play edition: the subscribe screen now shows both Premium plans (monthly and annual) with their prices and lets you pick one before subscribing.
 - SmartManager Installments Premium: new plans, $9.99 / month or $99.99 / year (one annual payment), with every feature included (unlimited customers and contracts, collections, customer risk assessment, WhatsApp reminders, local AI assistant, reports, offline-first self-cloud backup and sync, multi-device, free updates, standard support). The Account & plan page lists what Premium includes and shows the price per month or per year.
 - Customer risk analysis: every customer is classified Low, Medium or High risk from their payment history (on-time vs late payments, days overdue, partial payments, broken promises, completed contracts). The class shows on the customer list, with the reasons on the customer page, and a summary on the dashboard. The AI assistant can classify any customer and list your high-risk customers.
 - Signing out now returns to the first (welcome) screen, immediately and on every later start, until you sign in again. Your business data stays on the phone.

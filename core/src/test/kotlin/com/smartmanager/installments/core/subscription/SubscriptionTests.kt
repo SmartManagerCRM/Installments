@@ -231,6 +231,16 @@ class OfferModelTests {
         assertEquals(null, OfferSelector.choose(emptyList()))
         assertEquals(null, plain.trial)
     }
+
+    @Test fun `monthly and annual plans are both offered, best offer of each, monthly first`() {
+        val annualTrial = SubscriptionOffer("pro", "annual", "freetrial7d", "tok-a-trial", listOf(phase("Free", 0, "P7D", 1, false), phase("$99.99", 99_990_000, "P1Y", 0, true)))
+        val annualPlain = SubscriptionOffer("pro", "annual", null, "tok-a-plain", listOf(phase("$99.99", 99_990_000, "P1Y", 0, true)))
+        val per = OfferSelector.choosePerPlan(listOf(annualPlain, plain, annualTrial, trialOffer))
+        assertEquals(listOf("monthly", "annual"), per.map { it.basePlanId })
+        assertEquals(listOf("tok-trial", "tok-a-trial"), per.map { it.offerToken })       // free-trial offer wins within each plan
+        assertEquals(listOf("tok-plain"), OfferSelector.choosePerPlan(listOf(plain)).map { it.offerToken })
+        assertEquals(emptyList(), OfferSelector.choosePerPlan(emptyList()))
+    }
 }
 
 class SubscriptionResolverTests {

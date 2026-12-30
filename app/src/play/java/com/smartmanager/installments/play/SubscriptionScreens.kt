@@ -54,6 +54,7 @@ data class SubscriptionActions(
     val onRetry: () -> Unit,
     val onReadOnly: () -> Unit,
     val onDismissMessage: () -> Unit,
+    val onSelectPlan: (String) -> Unit = {},
 )
 
 @Composable
@@ -117,6 +118,20 @@ internal fun OfferDetails(offer: SubscriptionOffer) {
     }
 }
 
+/** Monthly / annual (or any plans Play lists): one chip per plan with its price, the selected one is what "Subscribe" buys. */
+@Composable
+internal fun PlanPicker(offers: List<SubscriptionOffer>, selected: String, onSelect: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        offers.forEach { o ->
+            val r = o.recurring ?: return@forEach
+            com.smartmanager.installments.ui.components.SMFilterChip(
+                selected = o.basePlanId == selected, onClick = { onSelect(o.basePlanId) },
+                label = { Text(r.formattedPrice + " / " + periodLabel(r.period)) },
+            )
+        }
+    }
+}
+
 @Composable
 private fun whyLocked(s: SubscriptionUiState): String? = when (s.access.reason) {
     AccessReason.ACCOUNT_HOLD -> stringResource(R.string.ps_status_hold)
@@ -138,7 +153,10 @@ fun LockedScreen(s: SubscriptionUiState, a: SubscriptionActions, onAccount: (() 
             MessageBanner(s, a.onDismissMessage)
             val offer = s.offer
             when {
-                offer != null -> OfferDetails(offer)
+                offer != null -> {
+                    if (s.offers.size > 1) PlanPicker(s.offers, offer.basePlanId, a.onSelectPlan)
+                    OfferDetails(offer)
+                }
                 !s.offersLoaded -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 else -> { ErrorBanner(stringResource(R.string.ps_offers_unavailable)); SecondaryButton(stringResource(R.string.ps_retry), a.onRetry) }
             }
