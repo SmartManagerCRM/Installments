@@ -35,7 +35,7 @@ private val trialOffer = SubscriptionOffer("pro", "monthly", "freetrial7d", "tok
 private val plainOffer = SubscriptionOffer("pro", "monthly", null, "tok", listOf(phase("TND 29.900", 29_900_000, "P1M", 0, true)))
 private val noAccess = Access(false, AccessReason.NO_SUBSCRIPTION)
 private fun noopActions(onRestore: () -> Unit = {}, onSubscribe: () -> Unit = {}, onManage: () -> Unit = {}, onRetry: () -> Unit = {}, onReadOnly: () -> Unit = {}) =
-    SubscriptionActions(onSubscribe, onRestore, onManage, onRetry, onReadOnly) {}
+    SubscriptionActions(onSubscribe, onRestore, onManage, onRetry, onReadOnly, onDismissMessage = {})
 
 /** Stateless Play-edition screens, rendered on the JVM (no Google Play needed). Run with: ./gradlew :app:testDebugUnitTest -Pedition=play */
 @RunWith(RobolectricTestRunner::class)
