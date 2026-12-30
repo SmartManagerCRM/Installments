@@ -55,6 +55,8 @@ data class SubscriptionUiState(
     /** Every plan Play lists for this customer (e.g. monthly and annual), best offer of each, shortest period first. [offer] is the selected one. */
     val offers: List<SubscriptionOffer> = emptyList(),
     val offersLoaded: Boolean = false,
+    /** Why the offers could not be listed (diagnostic text from the Play query); empty when fine. */
+    val offersInfo: String = "",
     val busy: Boolean = false,
     val message: SubscriptionMessage? = null,
 )
@@ -172,7 +174,7 @@ class SubscriptionManager(
         val r = billing.queryOffers(config.productId)
         // offersLoaded = the attempt finished; a null offer then means Google Play could not list the product (shown with a Retry button)
         val perPlan = OfferSelector.choosePerPlan(r.value)
-        _state.update { st -> st.copy(offers = perPlan, offer = perPlan.firstOrNull { it.basePlanId == st.offer?.basePlanId } ?: perPlan.firstOrNull(), offersLoaded = true) }
+        _state.update { st -> st.copy(offers = perPlan, offer = perPlan.firstOrNull { it.basePlanId == st.offer?.basePlanId } ?: perPlan.firstOrNull(), offersLoaded = true, offersInfo = if (perPlan.isEmpty()) r.info else "") }
     }
 
     /** The customer picked another plan (monthly / annual) on the subscribe screen. */

@@ -34,7 +34,7 @@ sealed interface PurchaseFlowEvent {
 }
 
 /** Result of asking Play for products / purchases. [ok] false = Play could not be reached (service unavailable, no Play Store ...). */
-data class PlayResult<T>(val ok: Boolean, val value: T, val responseCode: Int)
+data class PlayResult<T>(val ok: Boolean, val value: T, val responseCode: Int, val info: String = "")
 
 /** Thin coroutine wrapper over Google Play Billing Library 8 (subscriptions only). All business decisions live in :core. */
 class PlayBilling(context: Context) {
@@ -73,7 +73,7 @@ class PlayBilling(context: Context) {
 
     /** The subscription offers Google Play lists for this customer (a free-trial offer only appears for customers who are eligible for it). */
     suspend fun queryOffers(productId: String): PlayResult<List<SubscriptionOffer>> {
-        if (!connected()) return PlayResult(false, emptyList(), BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE)
+        if (!connected()) return PlayResult(false, emptyList(), BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE, "Google Play Store did not connect (is it installed, signed in and up to date?)")
         val params = QueryProductDetailsParams.newBuilder().setProductList(
             listOf(QueryProductDetailsParams.Product.newBuilder().setProductId(productId).setProductType(BillingClient.ProductType.SUBS).build()),
         ).build()
@@ -82,7 +82,10 @@ class PlayBilling(context: Context) {
                 val details = queryResult.productDetailsList
                 details.forEach { detailsCache[it.productId] = it }
                 val offers = details.firstOrNull { it.productId == productId }?.let { toOffers(it) }.orEmpty()
-                resumeOnce(cont, PlayResult(result.responseCode == BillingClient.BillingResponseCode.OK, offers, result.responseCode))
+                // Plain diagnostic text (no personal data) shown under the "details could not be loaded" message so a Play Console setup problem is identifiable at once.
+                val missing = queryResult.unfetchedProductList.joinToString { it.productId + ":" + it.statusCode }
+                val info = "Play response ${result.responseCode}; product ${if (details.isEmpty()) "not returned" else "returned"} ($productId)" + (if (missing.isNotEmpty()) "; unfetched $missing" else "") + (if (details.isNotEmpty() && offers.isEmpty()) "; no active offers for this account" else "")
+                resumeOnce(cont, PlayResult(result.responseCode == BillingClient.BillingResponseCode.OK, offers, result.responseCode, info))
             }
         }
     }

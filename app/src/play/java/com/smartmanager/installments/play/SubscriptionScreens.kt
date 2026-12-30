@@ -158,7 +158,11 @@ fun LockedScreen(s: SubscriptionUiState, a: SubscriptionActions, onAccount: (() 
                     OfferDetails(offer)
                 }
                 !s.offersLoaded -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                else -> { ErrorBanner(stringResource(R.string.ps_offers_unavailable)); SecondaryButton(stringResource(R.string.ps_retry), a.onRetry) }
+                else -> {
+                    ErrorBanner(stringResource(R.string.ps_offers_unavailable))
+                    if (s.offersInfo.isNotBlank()) Text(s.offersInfo, style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+                    SecondaryButton(stringResource(R.string.ps_retry), a.onRetry)
+                }
             }
             PrimaryButton(
                 text = stringResource(if (offer?.trial != null) R.string.ps_start_trial else R.string.ps_subscribe),
