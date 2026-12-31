@@ -692,4 +692,9 @@
     <string name="premium_title">SmartManager Installments Premium</string>
     <string name="premium_tagline">Un contrôle complet des ventes à crédit et des encaissements. 9,99 $ / mois, ou 99,99 $ / an (un seul paiement annuel, toutes les fonctions Premium).</string>
     <string name="premium_features">• Clients et contrats d\'échelonnement illimités\n• Tous les outils de paiement et d\'encaissement\n• Évaluation du risque client\n• Centre de rappels WhatsApp\n• Assistant IA local pour votre activité\n• Rapports et analyses\n• Fonctionne hors ligne, sauvegarde et synchronisation auto-cloud (Google Drive, Dropbox, E-drive)\n• Accès multi-appareils\n• Mises à jour et nouvelles fonctions gratuites\n• Support client standard</string>
+    <string name="acc_delete_account">Supprimer mon compte SmartManager</string>
+    <string name="acc_delete_confirm">Supprimer définitivement</string>
+    <string name="acc_delete_explain">Cette action supprime définitivement votre compte SmartManager : votre e-mail et vos données de connexion sont effacés, vos appareils sont dissociés et toute licence payante ou tout abonnement lié à cet e-mail est annulé et ne pourra plus être restauré. Pas de remboursement automatique. Vos données d\'activité sur ce téléphone ne sont PAS supprimées.</string>
+    <string name="acc_msg_deleted">Votre compte SmartManager a été supprimé.</string>
+    <string name="acc_msg_delete_billing">Votre abonnement n\'a pas pu être annulé pour le moment, donc rien n\'a été supprimé. Réessayez plus tard ou contactez support@smartmanager.me.</string>
 </resources>

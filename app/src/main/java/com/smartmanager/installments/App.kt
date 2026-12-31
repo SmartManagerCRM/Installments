@@ -69,6 +69,12 @@ class AppContainer(
         if (demoMode) {
             val api = com.smartmanager.installments.core.assistant.AssistantApi(BuildConfig.ACTIVATION_URL, productId = BuildConfig.ACTIVATION_PRODUCT_ID)
             if (api.configured) com.smartmanager.installments.data.assistant.AssistantController(context, api, tools, com.smartmanager.installments.data.assistant.DemoIdentity(context), "smi_assistant_demo") else null
+        } else if (edition != null) {
+            // Google Play edition: the assistant identifies the phone like the direct edition does (random installation id + device key), registered the first time it is used.
+            edition.assistantIdentity()?.let { id ->
+                val api = com.smartmanager.installments.core.assistant.AssistantApi(BuildConfig.RESTORE_URL)
+                if (api.configured) com.smartmanager.installments.data.assistant.AssistantController(context, api, tools, id) else null
+            }
         } else access?.let { a ->
             val api = com.smartmanager.installments.core.assistant.AssistantApi(BuildConfig.ACTIVATION_URL)
             if (api.configured) com.smartmanager.installments.data.assistant.AssistantController(context, api, tools, com.smartmanager.installments.data.assistant.AccessIdentity(a)) else null

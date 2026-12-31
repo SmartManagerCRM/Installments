@@ -118,7 +118,7 @@ object AccessPolicy {
     }
 }
 
-enum class AccessApiError { NOT_CONFIGURED, NETWORK, UNAUTHORIZED, INVALID_CODE, BAD_EMAIL, RATE_LIMITED, TOO_SOON, VERIFY_FAILED, PAYMENTS_NOT_CONFIGURED, EMAIL_NOT_CONFIGURED, SERVER, UNKNOWN }
+enum class AccessApiError { CANCEL_FAILED, NOT_CONFIGURED, NETWORK, UNAUTHORIZED, INVALID_CODE, BAD_EMAIL, RATE_LIMITED, TOO_SOON, VERIFY_FAILED, PAYMENTS_NOT_CONFIGURED, EMAIL_NOT_CONFIGURED, SERVER, UNKNOWN }
 
 sealed interface AccessResult<out T> {
     data class Ok<T>(val value: T) : AccessResult<T>
@@ -160,6 +160,7 @@ class AccessApi(
         "too_soon" -> AccessApiError.TOO_SOON
         "payments_not_configured" -> AccessApiError.PAYMENTS_NOT_CONFIGURED
         "email_not_configured" -> AccessApiError.EMAIL_NOT_CONFIGURED
+        "cancel_failed" -> AccessApiError.CANCEL_FAILED
         "checkout_failed" -> AccessApiError.PAYMENTS_NOT_CONFIGURED
         else -> if (status >= 500) AccessApiError.SERVER else AccessApiError.UNKNOWN
     }
@@ -223,6 +224,9 @@ class AccessApi(
         is AccessResult.Err -> r
         is AccessResult.Ok -> runCatching<AccessResult<PromoStatus>> { AccessResult.Ok(PromoStatus.parse(r.value)) }.getOrElse { AccessResult.Err(AccessApiError.SERVER) }
     }
+
+    /** Permanently deletes the account's personal data, revokes its licenses and stops recurring billing. Business data is not on the server, so nothing else is deleted. */
+    fun deleteAccount(token: String): AccessResult<Unit> = unit(call("POST", "/v1/account/delete", buildJsonObject { put("confirm", true) }, token))
 
     fun signOut(token: String): AccessResult<Unit> = unit(call("POST", "/v1/auth/signout", buildJsonObject { }, token))
 

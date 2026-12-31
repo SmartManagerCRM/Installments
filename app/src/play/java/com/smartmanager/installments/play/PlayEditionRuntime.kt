@@ -80,6 +80,8 @@ class PlayEditionRuntime(private val context: Context) : EditionRuntime {
 
     override fun onResume() { scope.launch { manager.refresh() }; restore.onResume() }
 
+    override fun assistantIdentity() = restore.assistantIdentity()
+
     /** A paid SmartManager license (lifetime / term) is shown on its own page; a Google Play subscription keeps the subscription page exactly as it is. */
     @Composable private fun usesLicense(): Boolean {
         val s by manager.state.collectAsStateWithLifecycle()

@@ -692,4 +692,9 @@
     <string name="premium_title">SmartManager Installments Premium</string>
     <string name="premium_tagline">Complete control over installment sales and collections. $9.99 / month, or $99.99 / year (one annual payment, all Premium features).</string>
     <string name="premium_features">• Unlimited customers and installment contracts\n• All payment and collection tools\n• Customer risk assessment\n• WhatsApp reminder center\n• Local AI Business Assistant\n• Business reports and analytics\n• Offline-first, with self-cloud backup and sync (Google Drive, Dropbox, E-drive)\n• Multi-device access\n• Free updates and new features\n• Standard customer support</string>
+    <string name="acc_delete_account">Delete my SmartManager account</string>
+    <string name="acc_delete_confirm">Delete permanently</string>
+    <string name="acc_delete_explain">This permanently deletes your SmartManager account: your e-mail and sign-in data are removed, your devices are unlinked and any paid license or subscription tied to this e-mail is cancelled and can no longer be restored. No automatic refund. Your business data on this phone is NOT deleted.</string>
+    <string name="acc_msg_deleted">Your SmartManager account was deleted.</string>
+    <string name="acc_msg_delete_billing">Your subscription could not be cancelled right now, so nothing was deleted. Try again later or contact support@smartmanager.me.</string>
 </resources>

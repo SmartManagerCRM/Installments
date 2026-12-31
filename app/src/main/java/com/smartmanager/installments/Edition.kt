@@ -25,4 +25,7 @@ interface EditionRuntime {
 
     /** App returned to the foreground: refresh purchase status. */
     fun onResume()
+
+    /** Who the free AI assistant service sees in this edition, or null when the edition has no assistant backend (the direct edition uses its account runtime instead). */
+    fun assistantIdentity(): com.smartmanager.installments.data.assistant.AssistantIdentity? = null
 }

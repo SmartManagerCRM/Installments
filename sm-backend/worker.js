@@ -242,6 +242,41 @@ async function authenticate(request, store, env, now, required = true) {
   return { customer, session: s };
 }
 
+// ------------------------------------------------------------------ account deletion (customer-initiated, also reachable from the public web page)
+/**
+ * Deletes the customer's personal data and ends their access. The customer row stays as an anonymous tombstone (random id, no e-mail, no country,
+ * no language, no consent flag) because payment records must be kept for accounting and refunds. What happens:
+ *  - recurring billing is cancelled first (if that fails nothing else changes and the customer can retry);
+ *  - all sessions and pending sign-in codes are deleted, installations / trials are unlinked from the person;
+ *  - active licenses are revoked (a deleted account cannot restore a license);
+ *  - promotion allocations are deleted.
+ * Business data never reaches the backend, so there is nothing else to delete.
+ */
+export async function deleteAccount(store, env, fetchFn, customer, now) {
+  const ents = await store.all('SELECT * FROM entitlements WHERE customer_id = ?', customer.id);
+  const live = ents.filter((e) => e.status === 'active' || e.status === 'suspended');
+  for (const e of live) {
+    if (e.provider_subscription_id && (e.type === 'monthly' || e.type === 'annual')) await PROVIDERS.dodo.cancelSubscription(env, fetchFn, e.provider_subscription_id);
+  }
+  const email = customer.email;
+  await store.batch([
+    store.q('UPDATE entitlements SET status = \'revoked\', updated_at = ? WHERE customer_id = ? AND status IN (\'active\', \'suspended\')', now, customer.id),
+    store.q('DELETE FROM sessions WHERE customer_id = ?', customer.id),
+    store.q('DELETE FROM otp_codes WHERE email = ?', email),
+    store.q('UPDATE installations SET customer_id = NULL WHERE customer_id = ?', customer.id),
+    store.q('UPDATE trials SET customer_id = NULL WHERE customer_id = ?', customer.id),
+    store.q('DELETE FROM business_activations WHERE customer_id = ?', customer.id),
+    store.q('DELETE FROM promotion_entitlements WHERE customer_id = ?', customer.id),
+    store.q('UPDATE customers SET email = ?, email_verified = 0, last_login_at = NULL, country = NULL, lang = NULL, marketing_optin = 0 WHERE id = ?', `deleted-${customer.id}@deleted.invalid`, customer.id),
+    store.q('INSERT INTO admin_actions (admin_id, action, customer_id, note, at) VALUES (\'customer\', \'account_deleted\', ?, ?, ?)', customer.id, live.length ? `had ${live.length} active license(s), now revoked` : 'no active license', now),
+  ]);
+  await notifyAdmins(env, fetchFn, 'account deleted', [
+    'A customer deleted their SmartManager account (personal data removed, licenses revoked).', '',
+    `Customer id: ${customer.id}`, `Active licenses revoked: ${live.length}`, `When: ${stamp(now)}`,
+  ]);
+  return { ok: true, revokedLicenses: live.length };
+}
+
 // ------------------------------------------------------------------ installations + trial
 /**
  * Registers (or re-registers) an installation. The 7-day trial starts at the FIRST successful registration of a device key
@@ -371,6 +406,14 @@ export const dodo = {
     if (!res.ok) throw new HttpError('verification_failed', 502);
     const j = await res.json();
     return { status: j.status, nextBillingMs: asMs(j.next_billing_date) };
+  },
+  /** Stops future charges of a subscription (used when the customer deletes their account). The paid period is not refunded here. */
+  async cancelSubscription(env, fetchFn, id) {
+    if (!env.DODO_API_KEY) throw new HttpError('payments_not_configured', 503);
+    const res = await fetchFn(`${dodoBase(env)}/subscriptions/${encodeURIComponent(id)}`, {
+      method: 'PATCH', headers: dodoHeaders(env), body: JSON.stringify({ cancel_at_next_billing_date: true, cancel_reason: 'account_deleted_by_customer' }),
+    });
+    if (!res.ok) throw new HttpError('cancel_failed', 502);
   },
 };
 const PROVIDERS = { dodo };
@@ -778,6 +821,28 @@ if(T)loadProducts().catch(()=>{});
 async function setTrial(){try{await api('/products/'+$('tprod').value+'/trial',{method:'POST',body:JSON.stringify({trialDays:+$('tdays').value,note:'trial length'})});msg('Trial length updated')}catch(e){msg(e.message,1)}}
 </script></body></html>`;
 
+const DELETE_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Delete my SmartManager account</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#f3f7fc;color:#0b2a5b}main{max-width:520px;margin:auto;padding:24px}h1{font-size:24px}.card{background:#fff;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 1px 4px #0001}input[type=email],input[type=text]{width:100%;box-sizing:border-box;padding:12px;font-size:16px;border:1px solid #9db4d8;border-radius:10px;margin:8px 0}button{width:100%;padding:13px;font-size:16px;font-weight:700;border:0;border-radius:10px;background:#1e6feb;color:#fff;margin-top:8px}button.danger{background:#c62828}button[disabled]{opacity:.5}.msg{padding:10px;border-radius:10px;background:#e8f0fe;margin:10px 0}.err{background:#fde8e8;color:#8a1c1c}.muted{color:#5b6b85;font-size:14px}.langs{text-align:right;font-size:14px}a{color:#1e6feb}</style></head><body><main>
+<div class="langs"><a href="#" data-l="en">EN</a> · <a href="#" data-l="fr">FR</a> · <a href="#" data-l="ar">AR</a></div>
+<h1 id="t"></h1><div class="card"><p id="what"></p><p class="muted" id="keep"></p></div>
+<div class="card" id="s1"><label id="le"></label><input id="email" type="email" autocomplete="email" inputmode="email"><button id="send"></button></div>
+<div class="card" id="s2" hidden><label id="lc"></label><input id="code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button id="verify"></button></div>
+<div class="card" id="s3" hidden><p id="sum"></p><label><input type="checkbox" id="ok"> <span id="okl"></span></label><button id="del" class="danger" disabled></button></div>
+<div id="m"></div><p class="muted" id="foot"></p></main><script>
+const T={en:{t:"Delete my SmartManager account",what:"This permanently deletes your SmartManager account: your e-mail address and sign-in data are removed, your devices are unlinked, any paid license or subscription tied to this e-mail is cancelled and can no longer be restored, and no refund is made automatically.",keep:"Your business data (customers, contracts, payments) is only stored on your phone and is not affected: delete it from the app if you want it gone. Payment records kept by our payment provider for tax and accounting reasons are not erased by this page.",le:"E-mail used for your SmartManager account",send:"Send me a code",lc:"6-digit code sent to your e-mail",verify:"Verify",sum:n=>n?"This account has "+n+" active license(s) or subscription(s) that will be cancelled.":"This account has no active paid license.",okl:"I understand that this cannot be undone.",del:"Delete my account permanently",sent:"We sent a code to your e-mail.",bad:"Wrong or expired code.",net:"Something went wrong. Try again.",done:"Your account was deleted. You can close this page.",cancelfail:"We could not cancel your subscription right now. Nothing was deleted: try again later or write to support@smartmanager.me.",foot:"Questions: support@smartmanager.me"},
+fr:{t:"Supprimer mon compte SmartManager",what:"Cette action supprime définitivement votre compte SmartManager : votre e-mail et vos données de connexion sont effacés, vos appareils sont dissociés, toute licence payante ou tout abonnement lié à cet e-mail est annulé et ne pourra plus être restauré, sans remboursement automatique.",keep:"Vos données d'activité (clients, contrats, paiements) ne sont que sur votre téléphone et ne sont pas touchées : supprimez-les depuis l'application si vous le souhaitez. Les justificatifs de paiement conservés par notre prestataire de paiement pour des raisons fiscales et comptables ne sont pas effacés par cette page.",le:"E-mail de votre compte SmartManager",send:"Envoyer un code",lc:"Code à 6 chiffres reçu par e-mail",verify:"Vérifier",sum:n=>n?"Ce compte a "+n+" licence(s) ou abonnement(s) actif(s) qui seront annulés.":"Ce compte n'a aucune licence payante active.",okl:"Je comprends que c'est irréversible.",del:"Supprimer mon compte définitivement",sent:"Nous avons envoyé un code à votre e-mail.",bad:"Code incorrect ou expiré.",net:"Une erreur est survenue. Réessayez.",done:"Votre compte a été supprimé. Vous pouvez fermer cette page.",cancelfail:"Impossible d'annuler votre abonnement pour le moment. Rien n'a été supprimé : réessayez plus tard ou écrivez à support@smartmanager.me.",foot:"Questions : support@smartmanager.me"},
+ar:{t:"حذف حساب SmartManager",what:"يحذف هذا الإجراء حسابك في SmartManager نهائيًا: تُزال بيانات بريدك الإلكتروني وتسجيل الدخول، وتُفصل أجهزتك، ويُلغى أي ترخيص مدفوع أو اشتراك مرتبط بهذا البريد ولا يمكن استعادته، دون استرداد تلقائي للمبلغ.",keep:"بيانات نشاطك (العملاء والعقود والدفعات) محفوظة على هاتفك فقط ولا تتأثر: احذفها من التطبيق إن أردت. سجلات الدفع التي يحتفظ بها مزود الدفع لأسباب ضريبية ومحاسبية لا تُمسح من هذه الصفحة.",le:"البريد الإلكتروني لحساب SmartManager",send:"أرسل لي رمزًا",lc:"الرمز المكوّن من 6 أرقام المرسل إلى بريدك",verify:"تحقق",sum:n=>n?"لهذا الحساب "+n+" ترخيص/اشتراك نشط سيتم إلغاؤه.":"لا يوجد لهذا الحساب ترخيص مدفوع نشط.",okl:"أفهم أن هذا لا يمكن التراجع عنه.",del:"احذف حسابي نهائيًا",sent:"أرسلنا رمزًا إلى بريدك الإلكتروني.",bad:"الرمز خاطئ أو منتهي.",net:"حدث خطأ. حاول مرة أخرى.",done:"تم حذف حسابك. يمكنك إغلاق هذه الصفحة.",cancelfail:"تعذّر إلغاء اشتراكك الآن. لم يُحذف شيء: حاول لاحقًا أو راسل support@smartmanager.me.",foot:"للأسئلة: support@smartmanager.me"}};
+let L=(navigator.language||'en').slice(0,2);if(!T[L])L='en';let tok=null;const $=i=>document.getElementById(i);
+function paint(){const x=T[L];document.documentElement.lang=L;document.documentElement.dir=L==='ar'?'rtl':'ltr';$('t').textContent=x.t;$('what').textContent=x.what;$('keep').textContent=x.keep;$('le').textContent=x.le;$('send').textContent=x.send;$('lc').textContent=x.lc;$('verify').textContent=x.verify;$('okl').textContent=x.okl;$('del').textContent=x.del;$('foot').textContent=x.foot}
+document.querySelectorAll('[data-l]').forEach(a=>a.onclick=e=>{e.preventDefault();L=a.dataset.l;paint()});paint();
+function msg(t,err){const d=$('m');d.textContent='';if(!t)return;const e=document.createElement('div');e.className='msg'+(err?' err':'');e.textContent=t;d.appendChild(e)}
+async function api(path,body,auth){const h={'content-type':'application/json'};if(auth)h.authorization='Bearer '+tok;const r=await fetch(path,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'error'),{status:r.status,code:j.error});return j}
+$('send').onclick=async()=>{msg('');try{await api('/v1/auth/otp/request',{email:$('email').value.trim()});$('s2').hidden=false;msg(T[L].sent)}catch(e){msg(T[L].net,1)}};
+$('verify').onclick=async()=>{msg('');try{const j=await api('/v1/auth/otp/verify',{email:$('email').value.trim(),code:$('code').value.trim()});tok=j.sessionToken;const a=await api('/v1/account',null,true);const n=(a.entitlements||[]).filter(e=>e.status==='active'&&e.type!=='trial').length;$('sum').textContent=T[L].sum(n);$('s1').hidden=true;$('s2').hidden=true;$('s3').hidden=false}catch(e){msg(e.code==='invalid_code'?T[L].bad:T[L].net,1)}};
+$('ok').onchange=()=>{$('del').disabled=!$('ok').checked};
+$('del').onclick=async()=>{msg('');$('del').disabled=true;try{await api('/v1/account/delete',{confirm:true},true);$('s3').hidden=true;msg(T[L].done)}catch(e){msg(e.code==='cancel_failed'?T[L].cancelfail:T[L].net,1);$('del').disabled=false}};
+</script></body></html>`;
+
 const RETURN_PAGE = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartManager</title><style>body{font:16px system-ui;margin:0;padding:24px;max-width:480px;margin:auto}</style></head><body><h1>Thank you</h1><p>You can close this page and go back to the SmartManager app. Your activation is confirmed automatically once the payment provider confirms the payment to our server — this page itself does not activate anything.</p></body></html>`;
 
 
@@ -1020,6 +1085,14 @@ async function route(request, env, deps = {}) {
       await promo.expireDue(store, now);
       return json({ ...(await promo.promotionStatus(store, a.customer, productId, now)), firstActivation: r.firstActivation });
     }
+    if (method === 'POST' && p === '/v1/account/delete') {
+      const a = await authenticate(request, store, env, now);
+      const body = await readJson(request);
+      if (body.confirm !== true) throw new HttpError('bad_request');
+      if (!(await store.rateHit('account-delete:' + a.customer.id, 3_600_000, 10, now))) throw new HttpError('rate_limited', 429);
+      return json(await deleteAccount(store, env, fetchFn, a.customer, now));
+    }
+    if (method === 'GET' && (p === '/delete-account' || p === '/delete-account/')) return new Response(DELETE_PAGE, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'" } });
     if (method === 'POST' && p === '/v1/account/preferences') {
       const a = await authenticate(request, store, env, now);
       const body = await readJson(request);

@@ -75,16 +75,25 @@ class LicenseRestore(private val context: Context, secure: SecureStore) {
         return rt
     }
 
+    /** The AI assistant of the Play edition: same identity as the license restore (one installation per phone), created and registered only when the assistant is first used. */
+    fun assistantIdentity(): com.smartmanager.installments.data.assistant.AssistantIdentity? = if (!available) null else object : com.smartmanager.installments.data.assistant.AssistantIdentity {
+        override fun credentials(): Pair<String, String> = start()?.assistantCredentials() ?: ("" to "")
+        override suspend fun register() { start()?.registerNow() }
+    }
+
     fun requestCode(email: String) { start()?.requestCode(email) }
     fun verifyCode(email: String, code: String) { start()?.verifyCode(email, code) }
     fun cancelCode() { runtime?.cancelCode() }
     fun dismissMessage() { runtime?.dismissMessage() }
     fun signOut() { runtime?.signOut() }
+    fun deleteAccount() { runtime?.deleteAccount() }
     fun onResume() { runtime?.onResume() }
 }
 
 @Composable
 private fun restoreMessage(m: AccessMessage?): String? = when (m) {
+    AccessMessage.ACCOUNT_DELETED -> stringResource(R.string.acc_msg_deleted)
+    AccessMessage.DELETE_BILLING_FAILED -> stringResource(R.string.acc_msg_delete_billing)
     AccessMessage.CODE_SENT -> stringResource(R.string.pl_restore_code_sent)
     AccessMessage.CODE_INVALID -> stringResource(R.string.pl_restore_invalid)
     AccessMessage.BAD_EMAIL -> stringResource(R.string.pl_restore_bad_email)
@@ -137,6 +146,7 @@ fun LicenseSettings(restore: LicenseRestore) {
     val ent = st.entitlement
     val lifetime = ent?.expiresAtMs == null
     var confirm by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     ContentColumn {
         com.smartmanager.installments.ui.components.SMCard(Modifier.fillMaxWidth()) {
             androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
@@ -148,7 +158,13 @@ fun LicenseSettings(restore: LicenseRestore) {
         }
         SecondaryButton(stringResource(R.string.pl_license_remove), { confirm = true })
         Text(stringResource(R.string.pl_license_remove_note), style = MaterialTheme.typography.bodySmall, color = Brand.Muted)
+        androidx.compose.material3.TextButton(onClick = { confirmDelete = true }, enabled = !st.busy) { Text(stringResource(R.string.acc_delete_account), color = Brand.Red) }
+        restoreMessage(st.message)?.let { InfoBanner(it, Brand.Navy, Brand.BlueSoft) }
     }
+    if (confirmDelete) com.smartmanager.installments.ui.components.ConfirmDialog(
+        stringResource(R.string.acc_delete_account), stringResource(R.string.acc_delete_explain), stringResource(R.string.acc_delete_confirm),
+        onConfirm = { confirmDelete = false; restore.deleteAccount() }, onDismiss = { confirmDelete = false },
+    )
     if (confirm) com.smartmanager.installments.ui.components.ConfirmDialog(
         stringResource(R.string.pl_license_remove), stringResource(R.string.pl_license_remove_note), stringResource(R.string.pl_license_remove),
         onConfirm = { confirm = false; restore.signOut() }, onDismiss = { confirm = false },

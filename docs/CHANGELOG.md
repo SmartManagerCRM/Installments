@@ -1,5 +1,7 @@
 # Changelog (every entry is delivered to customers as an in-app update)
 
+- Delete my SmartManager account: a new button in the account page (and in the Google Play license settings) permanently deletes your SmartManager account data, revokes the licenses tied to the e-mail and stops recurring billing. Your business data on the phone is never touched. The same can be done without the app at https://smartmanager-activation.smartmanagers.workers.dev/delete-account.
+- Google Play edition: the free AI business assistant is now available there too (one-time consent, nothing stored).
 - Google Play edition: Settings now shows a restored SmartManager license (lifetime or term) with its e-mail and validity, instead of the subscription page. Customers on a Google Play subscription keep the subscription page as before.
 - Google Play edition: customers who already own a paid SmartManager license (lifetime or term, bought on the website or in the direct version) can restore it with their e-mail and a one-time code.
 - Google Play edition: the subscribe screen now shows both Premium plans (monthly and annual) with their prices and lets you pick one before subscribing.

@@ -704,4 +704,9 @@
     <string name="premium_title">SmartManager Installments Premium</string>
     <string name="premium_tagline">تحكم كامل في المبيعات بالتقسيط والتحصيل. 9.99$ / شهريًا، أو 99.99$ / سنويًا (دفعة سنوية واحدة بكل مزايا Premium).</string>
     <string name="premium_features">• عملاء وعقود تقسيط بلا حدود\n• كل أدوات الدفع والتحصيل\n• تقييم مخاطر العملاء\n• مركز تذكيرات واتساب\n• مساعد ذكاء اصطناعي محلي لنشاطك\n• تقارير وتحليلات الأعمال\n• يعمل دون إنترنت مع نسخ احتياطي ومزامنة سحابية ذاتية (Google Drive وDropbox وE-drive)\n• الوصول من عدة أجهزة\n• تحديثات ومزايا جديدة مجانًا\n• دعم عملاء قياسي</string>
+    <string name="acc_delete_account">حذف حساب SmartManager</string>
+    <string name="acc_delete_confirm">احذف نهائيًا</string>
+    <string name="acc_delete_explain">يحذف هذا الإجراء حسابك في SmartManager نهائيًا: تُزال بيانات بريدك الإلكتروني وتسجيل الدخول، وتُفصل أجهزتك، ويُلغى أي ترخيص مدفوع أو اشتراك مرتبط بهذا البريد ولا يمكن استعادته. لا استرداد تلقائي للمبلغ. بيانات نشاطك على هذا الهاتف لا تُحذف.</string>
+    <string name="acc_msg_deleted">تم حذف حساب SmartManager الخاص بك.</string>
+    <string name="acc_msg_delete_billing">تعذّر إلغاء اشتراكك الآن، لذا لم يُحذف شيء. حاول لاحقًا أو راسل support@smartmanager.me.</string>
 </resources>

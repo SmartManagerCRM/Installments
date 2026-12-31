@@ -66,6 +66,8 @@ private fun messageText(m: AccessMessage?): String? = m?.let {
         AccessMessage.EMAIL_UNAVAILABLE -> R.string.acc_msg_mail_unavailable
         AccessMessage.ERROR -> R.string.acc_msg_error
         AccessMessage.STATUS_REFRESHED -> R.string.acc_msg_refreshed
+        AccessMessage.ACCOUNT_DELETED -> R.string.acc_msg_deleted
+        AccessMessage.DELETE_BILLING_FAILED -> R.string.acc_msg_delete_billing
     })
 }
 
@@ -106,6 +108,11 @@ fun AccountPlanSection(access: AccessRuntime) {
     val signOutDest = com.smartmanager.installments.ui.components.LocalContainer.current.session
     var email by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    if (confirmDelete) com.smartmanager.installments.ui.components.ConfirmDialog(
+        stringResource(R.string.acc_delete_account), stringResource(R.string.acc_delete_explain), stringResource(R.string.acc_delete_confirm),
+        onConfirm = { confirmDelete = false; access.deleteAccount { signOutDest?.signedOut() } }, onDismiss = { confirmDelete = false },
+    )
     // Opening this screen asks the server for the latest license status (silent), so a license activated for this e-mail shows at once.
     LaunchedEffect(Unit) { access.refreshStatus(showResult = false) }
     ContentColumn {
@@ -129,6 +136,7 @@ fun AccountPlanSection(access: AccessRuntime) {
             Text(stringResource(R.string.acc_signed_in_as, s.email!!))
             SecondaryButton(stringResource(R.string.acc_sign_out), { access.signOut { signOutDest?.signedOut() } }, enabled = !s.busy)
             Text(stringResource(R.string.acc_signout_keeps_data), color = Brand.Muted)
+            androidx.compose.material3.TextButton(onClick = { confirmDelete = true }, enabled = !s.busy) { Text(stringResource(R.string.acc_delete_account), color = Brand.Red) }
         } else {
             Text(stringResource(R.string.acc_optional))
             Field(email, { email = it }, stringResource(R.string.acc_email), keyboard = androidx.compose.ui.text.input.KeyboardType.Email)

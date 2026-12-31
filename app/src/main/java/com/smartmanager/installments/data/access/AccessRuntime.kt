@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
 
-enum class AccessMessage { CODE_SENT, SIGNED_IN, SIGNED_OUT, CODE_INVALID, BAD_EMAIL, TOO_SOON, NETWORK, PAYMENT_CONFIRMED, PAYMENT_PENDING, PAYMENT_FAILED, RESTORED, NOT_SIGNED_IN, PAYMENTS_UNAVAILABLE, EMAIL_UNAVAILABLE, ERROR, STATUS_REFRESHED }
+enum class AccessMessage { CODE_SENT, SIGNED_IN, SIGNED_OUT, CODE_INVALID, BAD_EMAIL, TOO_SOON, NETWORK, PAYMENT_CONFIRMED, PAYMENT_PENDING, PAYMENT_FAILED, RESTORED, NOT_SIGNED_IN, PAYMENTS_UNAVAILABLE, EMAIL_UNAVAILABLE, ERROR, STATUS_REFRESHED, ACCOUNT_DELETED, DELETE_BILLING_FAILED }
 
 data class AccessUi(
     val ready: Boolean = false,
@@ -240,6 +240,24 @@ class AccessRuntime(
         _promo.value = PromoUi()
         recompute(); say(AccessMessage.SIGNED_OUT)
         after()
+    }
+
+    /**
+     * Deletes the SmartManager account on the server (personal data removed, licenses revoked, recurring billing stopped) and forgets everything local that
+     * belongs to it, including the cached license. The business data on the phone is never touched. If billing cannot be stopped nothing is deleted.
+     */
+    fun deleteAccount(after: () -> Unit = {}) = scope.launch {
+        val t = token() ?: run { say(AccessMessage.NOT_SIGNED_IN); return@launch }
+        busy(true)
+        when (val r = api.deleteAccount(t)) {
+            is AccessResult.Ok -> {
+                secrets.put(K_TOKEN, ""); secrets.put(K_EMAIL, ""); secrets.put(AccessKeys.LINKED, ""); secrets.put(AccessKeys.PROMO_ACTIVATED, ""); secrets.put(K_ENT, "")
+                _promo.value = PromoUi()
+                recompute(); say(AccessMessage.ACCOUNT_DELETED); busy(false)
+                after()
+            }
+            is AccessResult.Err -> { say(if (r.error == AccessApiError.CANCEL_FAILED) AccessMessage.DELETE_BILLING_FAILED else mapError(r.error)); busy(false) }
+        }
     }
 
     private fun token(): String? = secrets.get(K_TOKEN)?.takeIf { it.isNotEmpty() }
