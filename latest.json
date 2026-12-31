@@ -1,0 +1,8 @@
+{
+  "versionCode": 241,
+  "versionName": "1.0.141",
+  "sha256": "7989147088e32ebffb983f38c8f6d7c3f46260c2423ebcefae7c3c7a6cbf1e89",
+  "sizeBytes": 2466998,
+  "notes": "Account deletion and the AI assistant in the Play edition (release build) [release]",
+  "apkUrl": "https://github.com/SmartManagerCRM/Installments/raw/ci-release/SmartManager-Installments.apk"
+}
