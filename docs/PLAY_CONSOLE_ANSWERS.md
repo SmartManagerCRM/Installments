@@ -10,21 +10,24 @@ Based on what the Play build (1.0.135) really does. Re-check this file whenever 
 | Accounts | No sign-up screen. The restore flow verifies an e-mail with a one-time code against the SmartManager backend; for an e-mail that has no account it creates one. |
 | Analytics / crash reporting / ads / advertising id | None. No Firebase, no ad SDKs. |
 | Permissions | INTERNET and BILLING only. No contacts, location, camera, microphone, storage, SMS, phone. WhatsApp is opened with a prefilled message through an `https://wa.me` link; the app never reads WhatsApp. |
-| AI assistant | **Not in the Play build today** (it needs the activation backend, which the Play build does not use unless the license is restored). If it is added to the Play build, redo the Data safety form: the assistant sends the question and the small result of the on-phone query to SmartManager. |
+| AI assistant | **In the Play build** (optional, one-time consent screen). The first time it is used the phone is registered with the SmartManager backend (random installation id + device key). Each question goes to the backend together with the small results of read-only queries run on the phone (e.g. a customer's name, phone, balance). The backend forwards them to Cloudflare Workers AI and stores nothing (no prompts, no answers, no results): processed in memory only. |
 
 ## 1. Data safety form
 **Data collection and security**
 * Does your app collect or share any of the required user data types? **Yes** (only when the customer restores a license).
 * Is all of the user data collected by your app encrypted in transit? **Yes** (HTTPS only).
-* Do you provide a way for users to request that their data is deleted? **Yes** - give the deletion page URL (see "Account deletion" below). Until that page exists, do NOT answer Yes.
+* Do you provide a way for users to request that their data is deleted? **Yes**. Deletion URL: `https://smartmanager-activation.smartmanagers.workers.dev/delete-account` (public page, e-mail code, no app needed). In the app: Settings > Account / SmartManager license > "Delete my SmartManager account".
 
 **Data types - declare only these**
 | Data type | Collected | Shared | Optional | Purposes | Notes |
 |---|---|---|---|---|---|
 | Personal info > **Email address** | Yes | No | Yes (only if the user restores a license) | App functionality, Account management | Used to find the customer's license and send the one-time code. |
-| **Device or other IDs** | Yes | No | Yes (same condition) | App functionality, Fraud prevention, security and compliance | Random installation id + device key tied to the license. Not the advertising id. |
+| **Device or other IDs** | Yes | No | Yes (only when the license restore or the AI assistant is used) | App functionality, Fraud prevention, security and compliance | Random installation id + device key. Not the advertising id. |
+| Personal info > **Name**, **Phone number** (customers of the merchant) | Yes, **processed ephemerally** | No | Yes (only if the AI assistant is used) | App functionality | Sent inside AI assistant queries, forwarded to the AI provider, never stored. Mark "processed ephemerally". |
+| Financial info > **Other financial info** (balances, installments) | Yes, **processed ephemerally** | No | Yes (same) | App functionality | Same: in-memory processing of the assistant's query results. |
+| App activity > **Other user-generated content** (the typed question) | Yes, **processed ephemerally** | No | Yes (same) | App functionality | Not stored. |
 
-**Do not declare** (answer "not collected"): Location, Contacts, Messages, Photos and videos, Audio, Files and docs, Calendar, Health and fitness, Web browsing, App activity, App info and performance (no crash logs / diagnostics), Financial info (Google Play handles payments; the app never sees card data), Personal info other than e-mail.
+**Do not declare** (answer "not collected"): Location, Contacts, Messages, Photos and videos, Audio, Files and docs, Calendar, Health and fitness, Web browsing, App info and performance (no crash logs / diagnostics), Payment info (Google Play handles payments; the app never sees card data).
 * Customers' names / phones / addresses / balances typed by the merchant are processed **only on the device**: Google's definition of "collect" does not apply to data that never leaves the device. Backups the merchant sends to their own cloud folder are a user-initiated transfer to their own storage, not collection by us.
 * Data shared with service providers (Cloudflare hosts the backend, an e-mail service sends the code) acts on our behalf and is not "sharing" under Google's definition.
 
@@ -50,9 +53,9 @@ Based on what the Play build (1.0.135) really does. Re-check this file whenever 
 | App category / tags | Category **Business**. Tags such as Invoicing, Accounting, Productivity. |
 | Subscriptions | Product `smartmanager_pro`, base plans `monthly` ($9.99) and `annual` ($99.99), free trial 7 days (new subscribers). Price, period, trial and how to cancel are shown on the subscribe screen. |
 
-## 4. To do before production (found while preparing these answers)
-1. **Store text vs. the Play build**: the AI assistant is not in the Play build, so remove it from the Play listing (short and full description, feature graphic, subscription benefits) or add the assistant to the Play build first.
-2. **Account deletion**: Google requires an in-app path AND a web link to delete the account when the app lets people create one, and the restore e-mail flow can create one. The backend has no delete function yet: add `POST /v1/account/delete`, a "delete my SmartManager account" button next to "Remove this license from this phone", and a deletion section on the privacy page; then use that URL in the Data safety form.
-3. **Privacy policy**: mention the optional SmartManager account (e-mail, installation id, device key), the one-time code e-mail, Google Play Billing, the currency-rate request, and that business data stays on the device.
+## 4. Status of the items found while preparing these answers
+1. **AI assistant**: now in the Play build (release 1.0.136+). Store text, feature graphic and subscription benefits may mention it again once that build is on the track.
+2. **Account deletion**: done. Backend `POST /v1/account/delete`, public page `/delete-account`, in-app buttons (direct edition account page and Play license settings), privacy policy section 11 (en/fr/ar) on smartmanager.me. Deleting cancels recurring billing first, then removes the e-mail and sign-in data, unlinks devices and revokes licenses; the anonymous customer row and payment records stay for accounting.
+3. **Privacy policy**: section 11 added (optional account, one-time code e-mail, AI assistant, currency-rate request, Google Play Billing, deletion).
 4. **Closed testing**: if the developer account was created after November 2023, a closed test with 12+ testers for 14 days is required before production access.
-5. **Screenshots**: at least two phone screenshots per listing language.
+5. **Screenshots**: at least two phone screenshots per listing language (still to provide).
