@@ -1,0 +1,5 @@
+SMI_APP_KEY_FILE: present (2894 chars)
+SMI_APP_KEY_PASSPHRASE: present
+result: SIGNED and verified (apksigner exit 0)
+V2 Signer: certificate SHA-256 digest: 1489222b512244fefccdae993aaf4fe02feb32d64a2bb0346266d1537c0ddc0c
+V2 Signer: certificate SHA-1 digest: 7a6e4332140d0d2b9b20a83f0530957729d7048f

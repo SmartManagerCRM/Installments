@@ -1,0 +1,4 @@
+core: tests=152 failures=0 errors=0 skipped=0
+app: tests=23 failures=0 errors=0 skipped=0
+36ba228278724fed2ac671f583b0f8ef1d02ab6bd2b804054e7170f0f9839782  /tmp/out/SmartManagerInstallments-debug.apk
+commit: 8a9edb3818960c021096f6006fa3498dde2ee1f2
