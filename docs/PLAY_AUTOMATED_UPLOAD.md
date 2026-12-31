@@ -29,3 +29,6 @@ the one Play has on record (the License Manager can also sign with the app key: 
 
 ## Verifying the setup
 Push a commit with `[release]` in its message, then read `PLAY_UPLOAD_STATUS.txt` on the `ci-artifacts` branch.
+
+## Note
+A push to the same branch cancels a running build (concurrency group): wait for a release build to finish before pushing again.
